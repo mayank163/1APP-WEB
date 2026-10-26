@@ -1,13 +1,16 @@
 import { io } from 'socket.io-client';
+import { resolveSocketUrl } from './socketUrl';
 
-const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://localhost:5001';
+const SOCKET_URL = resolveSocketUrl();
 
 // Single shared socket instance for the admin portal
 const socket = io(SOCKET_URL, {
-    transports: ['websocket', 'polling'],
-    reconnectionAttempts: 5,
+    // Start with polling so proxies without WebSocket upgrades still work.
+    transports: ['polling', 'websocket'],
+    reconnectionAttempts: Infinity,
     reconnectionDelay: 2000,
-    withCredentials: true,
+    // Authentication uses the JWT above; cross-origin cookies are not needed.
+    withCredentials: false,
     autoConnect: false,
 });
 

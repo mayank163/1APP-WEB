@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { resolveSocketUrl } from '../services/socketUrl';
 import { AuthContext } from './AuthContext';
 
-const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://localhost:5001';
+const SOCKET_URL = resolveSocketUrl();
 
 const SocketContext = createContext(null);
 
@@ -17,10 +18,12 @@ export const SocketProvider = ({ children }) => {
         if (!token) return undefined;
         const socket = io(SOCKET_URL, {
             auth: { token },
-            transports: ['websocket', 'polling'],
-            reconnectionAttempts: 5,
+            // Start with polling so proxies without WebSocket upgrades still work.
+            transports: ['polling', 'websocket'],
+            reconnectionAttempts: Infinity,
             reconnectionDelay: 2000,
-            withCredentials: true,
+            // Authentication uses the JWT above; cross-origin cookies are not needed.
+            withCredentials: false,
         });
 
         socketRef.current = socket;
