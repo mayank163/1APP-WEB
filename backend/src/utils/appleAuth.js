@@ -4,18 +4,22 @@ let cachedKeys;
 let keysExpire = 0;
 const failure = (message, statusCode = 401) => Object.assign(new Error(message), { statusCode });
 
-exports.createAppleChallenge = () => {
+const bundleId = role => {
+    if (!['user', 'technician'].includes(role)) throw failure('Invalid Apple app.', 400);
+    return (role === 'technician' ? process.env.APPLE_TECHNICIAN_IOS_BUNDLE_ID : process.env.APPLE_IOS_BUNDLE_ID)?.trim();
+};
+exports.createAppleChallenge = (role = 'user') => {
     const nonce = randomBytes(32).toString('hex');
     return {
         nonce,
-        challengeToken: jwt.sign({ nonce, type: 'apple-challenge' }, process.env.JWT_SECRET, {
+        challengeToken: jwt.sign({ nonce, role, type: 'apple-challenge' }, process.env.JWT_SECRET, {
             algorithm: 'HS256', expiresIn: '5m', issuer: '1App', audience: 'apple-auth'
         })
     };
 };
 
-exports.verifyAppleIdentity = async (identityToken, challengeToken) => {
-    const audiences = [process.env.APPLE_IOS_BUNDLE_ID?.trim()].filter(Boolean);
+exports.verifyAppleIdentity = async (identityToken, challengeToken, role = 'user') => {
+    const audiences = [bundleId(role)].filter(Boolean);
     if (!audiences.length) throw failure('Apple sign-in is not configured.', 503);
     if (typeof identityToken !== 'string' || identityToken.length > 16384 || typeof challengeToken !== 'string' || challengeToken.length > 4096) {
         throw failure('Apple identity token and challenge token are required.', 400);
@@ -25,7 +29,7 @@ exports.verifyAppleIdentity = async (identityToken, challengeToken) => {
     try {
         challenge = jwt.verify(challengeToken, process.env.JWT_SECRET, { algorithms: ['HS256'], issuer: '1App', audience: 'apple-auth' });
         decoded = jwt.decode(identityToken, { complete: true });
-        if (challenge.type !== 'apple-challenge' || !decoded || decoded.header.alg !== 'RS256' || typeof decoded.header.kid !== 'string') throw new Error();
+        if ((challenge.role || 'user') !== role || challenge.type !== 'apple-challenge' || !decoded || decoded.header.alg !== 'RS256' || typeof decoded.header.kid !== 'string') throw new Error();
     } catch (_) { throw failure('Invalid or expired Apple sign-in request.'); }
     if (!cachedKeys || Date.now() >= keysExpire) {
         try {
@@ -67,15 +71,19 @@ exports.decryptAppleToken = value => {
     cipher.setAuthTag(data.subarray(12, 28));
     return Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString('utf8');
 };
-const appleRequest = async (endpoint, clientId, fields) => {
-    const allowed = [process.env.APPLE_IOS_BUNDLE_ID?.trim()].filter(Boolean);
-    if (!allowed.includes(clientId) || !process.env.APPLE_TEAM_ID || !process.env.APPLE_KEY_ID || !process.env.APPLE_PRIVATE_KEY) {
+const appleRequest = async (endpoint, clientId, fields, role = 'user') => {
+    const allowed = [bundleId(role)].filter(Boolean);
+    const prefix = role === 'technician' ? 'APPLE_TECHNICIAN_' : 'APPLE_';
+    const teamId = process.env[`${prefix}TEAM_ID`];
+    const keyId = process.env[`${prefix}KEY_ID`];
+    const privateKey = process.env[`${prefix}PRIVATE_KEY`];
+    if (!allowed.includes(clientId) || !teamId || !keyId || !privateKey) {
         throw failure('Apple server credentials are not configured.', 503);
     }
     let clientSecret;
     try {
-        clientSecret = jwt.sign({}, process.env.APPLE_PRIVATE_KEY.replace(/\\n/g, '\n'), {
-            algorithm: 'ES256', keyid: process.env.APPLE_KEY_ID, issuer: process.env.APPLE_TEAM_ID,
+        clientSecret = jwt.sign({}, privateKey.replace(/\\n/g, '\n'), {
+            algorithm: 'ES256', keyid: keyId, issuer: teamId,
             subject: clientId, audience: 'https://appleid.apple.com', expiresIn: '5m'
         });
     } catch (_) { throw failure('Apple server credentials are invalid.', 503); }
@@ -107,7 +115,7 @@ const appleRequest = async (endpoint, clientId, fields) => {
     try { return await response.json(); }
     catch (_) { throw failure('Invalid response from Apple.', 502); }
 };
-exports.exchangeAppleCode = async (authorizationCode, claims, challengeToken) => {
+exports.exchangeAppleCode = async (authorizationCode, claims, challengeToken, role = 'user') => {
     if (typeof authorizationCode !== 'string' || !authorizationCode.trim() || authorizationCode.length > 4096) {
         throw failure('Apple authorizationCode is required.', 400);
     }
@@ -115,13 +123,13 @@ exports.exchangeAppleCode = async (authorizationCode, claims, challengeToken) =>
     encryptionKey();
     const tokens = await appleRequest('token', claims.aud, {
         grant_type: 'authorization_code', code: authorizationCode
-    });
-    const exchanged = await exports.verifyAppleIdentity(tokens.id_token, challengeToken);
+    }, role);
+    const exchanged = await exports.verifyAppleIdentity(tokens.id_token, challengeToken, role);
     if (exchanged.sub !== claims.sub || exchanged.aud !== claims.aud || typeof tokens.refresh_token !== 'string' || !tokens.refresh_token) {
         throw failure('Apple authorization does not match this sign-in.', 401);
     }
     return { subject: claims.sub, clientId: claims.aud, refreshToken: exports.encryptAppleToken(tokens.refresh_token) };
 };
-exports.revokeAppleGrant = async grant => appleRequest('revoke', grant.clientId, {
+exports.revokeAppleGrant = async (grant, role = 'user') => appleRequest('revoke', grant.clientId, {
     token: exports.decryptAppleToken(grant.refreshToken), token_type_hint: 'refresh_token'
-});
+}, role);

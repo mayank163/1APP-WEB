@@ -12,6 +12,7 @@ const {
 
 const { verifyAppleIdentity, createAppleChallenge, exchangeAppleCode, revokeAppleGrant } = require('../utils/appleAuth');
 const AppleGrant = require('../models/AppleGrant');
+const TechnicianAppleGrant = require('../models/TechnicianAppleGrant');
 
 const pendingRegistrations = new Map();
 const PENDING_REGISTRATION_TTL = 5 * 60 * 1000;
@@ -346,18 +347,21 @@ exports.getMe = async (req, res, next) => {
  */
 exports.deleteMe = async (req, res, next) => {
     try {
-        const user = await User.findById(req.user.id).select('+appleId');
+        const user = await User.findById(req.user.id).select('+appleId +technicianAppleId');
         if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-        if (user.appleId) {
-            let grant = await AppleGrant.findOne({ subject: user.appleId }).select('+refreshToken');
+        const appleRole = user.role === 'technician' ? 'technician' : 'user';
+        const appleSubject = appleRole === 'technician' ? user.technicianAppleId : user.appleId;
+        const Grant = appleRole === 'technician' ? TechnicianAppleGrant : AppleGrant;
+        if (appleSubject) {
+            let grant = await Grant.findOne({ subject: appleSubject }).select('+refreshToken');
             if (req.body?.authorizationCode) {
-                const claims = await verifyAppleIdentity(req.body.identityToken, req.body.challengeToken);
-                if (claims.sub !== user.appleId) return res.status(403).json({ success: false, message: 'Authorize the Apple account linked to this account.' });
-                const replacement = await exchangeAppleCode(req.body.authorizationCode, claims, req.body.challengeToken);
-                grant = await AppleGrant.findOneAndUpdate({ subject: claims.sub }, replacement, { upsert: true, returnDocument: 'after' }).select('+refreshToken');
+                const claims = await verifyAppleIdentity(req.body.identityToken, req.body.challengeToken, appleRole);
+                if (claims.sub !== appleSubject) return res.status(403).json({ success: false, message: 'Authorize the Apple account linked to this account.' });
+                const replacement = await exchangeAppleCode(req.body.authorizationCode, claims, req.body.challengeToken, appleRole);
+                grant = await Grant.findOneAndUpdate({ subject: claims.sub }, replacement, { upsert: true, returnDocument: 'after' }).select('+refreshToken');
             }
             // Legacy accounts without a token must still be allowed to delete.
-            if (grant) await revokeAppleGrant(grant);
+            if (grant) await revokeAppleGrant(grant, appleRole);
             res.locals.appleRevocation = grant ? 'revoked' : 'unavailable';
         }
         // Keep the account until cleanup succeeds so failed requests can be retried.
@@ -371,7 +375,7 @@ exports.deleteMe = async (req, res, next) => {
         await Review.deleteMany({ user: user._id });
         for (const service of services) await Review.calcAverageRatings(service);
         if (user.profileImage?.s3Key) await deleteFile(user.profileImage.s3Key);
-        if (user.appleId) await AppleGrant.deleteOne({ subject: user.appleId });
+        if (appleSubject) await Grant.deleteOne({ subject: appleSubject });
         await User.deleteOne({ _id: user._id });
         for (const [phone, pending] of pendingRegistrations) {
             if (pending.userData.email === user.email || phone === user.phone) pendingRegistrations.delete(phone);

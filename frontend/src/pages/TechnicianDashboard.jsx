@@ -915,7 +915,8 @@ const TaskCompletionModal = ({ task, onClose, onSubmit, saving }) => {
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 const TechnicianDashboard = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const withdrawalId = searchParams.get('withdrawalId');
   const [jobs, setJobs] = useState([]);
   const [myJobs, setMyJobs] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -968,7 +969,7 @@ const TechnicianDashboard = () => {
         API.get('/technician/dashboard'),
         API.get('/technician/jobs'),
         API.get('/technician-auth/me'),
-        API.get('/technician/withdrawals'),
+        API.get('/technician/withdrawals', { params: withdrawalId ? { withdrawalId } : {} }),
         API.get('/technician/metrics'),
         API.get('/technician/requests'),      // GET /technician/requests — authoritative request list
       ]);
@@ -1021,7 +1022,7 @@ const TechnicianDashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [withdrawalId]);
 
   // ── Use GET /technician/myjobs to independently refresh assigned jobs ─────────
   const refreshMyJobs = useCallback(async () => {
@@ -1072,6 +1073,10 @@ const TechnicianDashboard = () => {
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  useEffect(() => {
+    if (withdrawalId) setActiveTab('withdrawals');
+  }, [withdrawalId]);
 
   useEffect(() => {
     const jobId = searchParams.get('jobId');
@@ -2048,13 +2053,14 @@ const TechnicianDashboard = () => {
         <div>
           <div className="ui-techniciandashboard-337" >
             <h4 className="ui-techniciandashboard-338" >Withdrawal History</h4>
+            {withdrawalId && <button type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.delete('withdrawalId'); setSearchParams(next); }}>View all withdrawals</button>}
             <button className="ui-techniciandashboard-339" style={{ "--ui-techniciandashboard-339-background": cssValue(false ? "var(--ui-color-29)" : "var(--ui-color-83)", "background"), "--ui-techniciandashboard-339-cursor": cssValue(false ? 'not-allowed' : 'pointer', "cursor"), "--ui-techniciandashboard-339-opacity": cssValue(false ? 0.7 : 1, "opacity") }} onClick={() => setWithdrawModal(true)}>💸 New Withdrawal</button>
           </div>
 
           {withdrawals.length === 0 ? (
-            <div className="ui-techniciandashboard-340" >No withdrawals yet.</div>
+            <div className="ui-techniciandashboard-340" >{withdrawalId ? 'Withdrawal request not found or unavailable.' : 'No withdrawals yet.'}</div>
           ) : (
-            withdrawals.map((w) => (
+            withdrawals.filter(w => !searchParams.get('withdrawalId') || w._id === searchParams.get('withdrawalId')).map((w) => (
               <div className="ui-techniciandashboard-341" key={w._id} >
                 <div className="ui-techniciandashboard-342" >
                   <div>

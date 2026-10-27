@@ -103,6 +103,11 @@ const NotificationBell = () => {
       }
     }
 
+    if (item.data?.withdrawalId) {
+      setOpen(false);
+      navigate(`/technician?withdrawalId=${encodeURIComponent(item.data.withdrawalId)}`);
+      return;
+    }
     const jobId = item.data?.jobId;
     if (!jobId) return;
     setOpen(false);
@@ -146,7 +151,7 @@ const NotificationBell = () => {
         {notificationError && <div className="small text-danger px-2 py-2">{notificationError}</div>}
         <div className="ui-notificationbell-3" onScroll={handleScroll} >
           {items.length === 0 && !loadingMore ? <div className="text-muted small px-2 py-3">No notifications yet.</div> : items.map(item => (
-            <button key={item._id} type="button" className="border-top px-2 py-2 text-start w-100 bg-white ui-notificationbell-4" onClick={() => openNotification(item)} style={{ "--ui-notificationbell-4-cursor": cssValue(item.data?.jobId ? 'pointer' : 'default', "cursor") }}>
+            <button key={item._id} type="button" className="border-top px-2 py-2 text-start w-100 bg-white ui-notificationbell-4" onClick={() => openNotification(item)} style={{ "--ui-notificationbell-4-cursor": cssValue((item.data?.jobId || item.data?.withdrawalId) ? 'pointer' : 'default', "cursor") }}>
               <div className="small fw-semibold">{!item.isRead && <span className="d-inline-block rounded-circle bg-primary me-1 ui-notificationbell-5" aria-label="Unread"  />}{item.title}</div>
               <div className="small text-muted">{item.message}</div>
             </button>

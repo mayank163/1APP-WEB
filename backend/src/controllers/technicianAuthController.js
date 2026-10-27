@@ -5,6 +5,55 @@ const otpService = require('../utils/otpService');
 const { normalizePhone, phoneQuery } = require('../utils/phone');
 const { uploadFile, deleteFile } = require('../utils/s3Upload');
 
+const { createAppleChallenge, verifyAppleIdentity, exchangeAppleCode } = require('../utils/appleAuth');
+const TechnicianAppleGrant = require('../models/TechnicianAppleGrant');
+
+const appleRegistration = token => {
+  let claims;
+  try {
+    claims = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ['HS256'], issuer: '1App', audience: 'technician-apple-registration'
+    });
+  } catch (_) {
+    throw Object.assign(new Error('Apple signup expired. Continue with Apple again.'), { statusCode: 401 });
+  }
+  if (claims.type !== 'technician-apple-registration' || !claims.sub || !claims.email) {
+    throw Object.assign(new Error('Invalid Apple signup ticket.'), { statusCode: 401 });
+  }
+  return claims;
+};
+
+exports.appleChallenge = (req, res) => res.json({ success: true, ...createAppleChallenge('technician') });
+exports.appleLogin = async (req, res, next) => {
+  try {
+    const claims = await verifyAppleIdentity(req.body.identityToken, req.body.challengeToken, 'technician');
+    const technician = await User.findOne({ technicianAppleId: claims.sub, role: 'technician' });
+    if (technician && ['inactive', 'invited', 'suspended', 'blocked'].includes(technician.accountStatus)) {
+      return res.status(403).json({ success: false, message: 'This technician account cannot sign in. Please contact support.' });
+    }
+    if (!technician && (!claims.email || ![true, 'true'].includes(claims.email_verified))) {
+      return res.status(400).json({ success: false, message: 'Apple did not provide a verified email. Please authorize email access.' });
+    }
+    const email = claims.email?.toLowerCase();
+    if (!technician && await User.exists({ email, accountStatus: { $ne: 'inactive' } })) {
+      return res.status(409).json({ success: false, message: 'This email already has an account. Use your existing login method or contact support.' });
+    }
+    const grant = await exchangeAppleCode(req.body.authorizationCode, claims, req.body.challengeToken, 'technician');
+    await TechnicianAppleGrant.findOneAndUpdate({ subject: claims.sub }, grant, { upsert: true });
+    if (technician) {
+      await saveFcmToken(technician, req.body.fcmToken);
+      return await sendTokenResponse(technician, 200, res);
+    }
+    const appleRegistrationToken = jwt.sign({ type: 'technician-apple-registration', email }, process.env.JWT_SECRET, {
+      subject: claims.sub, issuer: '1App', audience: 'technician-apple-registration', expiresIn: '10m'
+    });
+    return res.json({ success: true, requiresRegistration: true, appleRegistrationToken, data: { email } });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
+    next(error);
+  }
+};
+
 const pendingRegistrations = new Map();
 const TTL = 10 * 60 * 1000;
 
@@ -61,6 +110,7 @@ const sendTokenResponse = async (user, statusCode, res) => {
 
     // Hide password
     user.password = undefined;
+    user.technicianAppleId = undefined;
 
     res.status(statusCode).json({
         success: true,
@@ -127,6 +177,8 @@ exports.sendOTP = async (req, res, next) => {
 
 exports.verifyOTP = async (req, res, next) => {
   try {
+    const apple = req.body.appleRegistrationToken ? appleRegistration(req.body.appleRegistrationToken) : null;
+    if (apple && getOtpType(req.body) !== 'phone') return res.status(400).json({ success: false, message: 'Apple signup requires phone verification.' });
     const type = getOtpType(req.body);
     if (!['phone', 'email'].includes(type)) {
       return res.status(400).json({ success: false, message: 'Choose phone or email verification.' });
@@ -156,18 +208,36 @@ exports.verifyOTP = async (req, res, next) => {
     if (!otpService.verifyOTP(phone, req.body.otp, 'technician-signup')) return res.status(400).json({ success: false, message: 'Invalid or expired OTP.' });
     for (const [key, value] of pendingRegistrations) if (value.expires < Date.now()) pendingRegistrations.delete(key);
     pendingRegistrations.set(`phone:${phone}`, { verified: true, type: 'phone', expires: Date.now() + TTL });
-    res.json({ success: true, message: 'Mobile number verified.', type: 'phone' });
+    res.json({ success: true, message: 'Mobile number verified.', type: 'phone',
+      ...(apple && { verificationToken: jwt.sign({ type: 'technician-apple-phone', phone }, process.env.JWT_SECRET, {
+        subject: apple.sub, issuer: '1App', audience: 'technician-apple-phone', expiresIn: '10m'
+      }) })
+    });
   } catch (error) { next(error); }
 };
 
 exports.completeSignup = async (req, res, next) => {
   try {
+    const apple = req.body.appleRegistrationToken ? appleRegistration(req.body.appleRegistrationToken) : null;
     const phone = normalizePhone(req.body.phone);
     const { password, confirmPassword } = req.body;
     const name = String(req.body.name || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
     if (!name || typeof password !== 'string' || password.length < 8 || password !== confirmPassword) return res.status(400).json({ success: false, message: 'Name and matching passwords of at least 8 characters are required.' });
-    const requestedType = req.body.type || req.body.channel;
+    if (apple) {
+      if (email !== apple.email) return res.status(400).json({ success: false, message: 'Use the email verified by Apple.' });
+      let proof;
+      try {
+        proof = jwt.verify(req.body.verificationToken, process.env.JWT_SECRET, {
+          algorithms: ['HS256'], issuer: '1App', audience: 'technician-apple-phone'
+        });
+      } catch (_) { return res.status(401).json({ success: false, message: 'Verify your phone for Apple signup again.' }); }
+      if (proof.type !== 'technician-apple-phone' || proof.sub !== apple.sub || proof.phone !== phone) {
+        return res.status(401).json({ success: false, message: 'Phone verification does not match this Apple signup.' });
+      }
+      if (await User.exists({ technicianAppleId: apple.sub })) return res.status(409).json({ success: false, message: 'Apple account is already registered. Sign in again.' });
+    }
+    const requestedType = apple ? 'phone' : req.body.type || req.body.channel;
     if (requestedType && !['phone', 'email'].includes(requestedType)) {
       return res.status(400).json({ success: false, message: 'Choose phone or email verification.' });
     }
@@ -193,7 +263,8 @@ exports.completeSignup = async (req, res, next) => {
       password,
       role: 'technician',
       isPhoneVerified: pending.type === 'phone',
-      isEmailVerified: pending.type === 'email',
+      isEmailVerified: !!apple || pending.type === 'email',
+      ...(apple && { technicianAppleId: apple.sub }),
       profileCompleted: false,
     });
     await technician.validate();

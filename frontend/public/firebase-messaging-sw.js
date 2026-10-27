@@ -3,8 +3,8 @@ self.addEventListener('notificationclick', event => {
   event.stopImmediatePropagation();
   event.notification.close();
   const notificationData = event.notification.data || {};
-  const { jobId } = notificationData.FCM_MSG?.data || notificationData;
-  const path = jobId ? `/technician?jobId=${encodeURIComponent(jobId)}` : '/';
+  const { jobId, withdrawalId } = notificationData.FCM_MSG?.data || notificationData;
+  const path = withdrawalId ? `/technician?withdrawalId=${encodeURIComponent(withdrawalId)}` : jobId ? `/technician?jobId=${encodeURIComponent(jobId)}` : '/';
   const url = new URL(path, self.location.origin).href;
 
   event.waitUntil((async () => {

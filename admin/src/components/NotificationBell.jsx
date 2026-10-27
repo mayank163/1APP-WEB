@@ -59,6 +59,11 @@ const NotificationBell = () => {
       }
     }
 
+    if (item.data?.withdrawalId) {
+      setOpen(false);
+      navigate(`/technician-payouts?withdrawalId=${encodeURIComponent(item.data.withdrawalId)}`);
+      return;
+    }
     const jobId = item.data?.jobId;
     if (!jobId) return;
     setOpen(false);
@@ -76,7 +81,7 @@ const NotificationBell = () => {
         {notificationError && <div className="small text-danger px-2 py-2">{notificationError}</div>}
         <div className="admin-notification-bell-4" >
           {items.length === 0 ? <div className="text-muted small px-2 py-3">No notifications yet.</div> : items.map(item => (
-            <button key={item._id} type="button" className={["border-top px-2 py-2 text-start w-100 bg-white admin-notification-bell-5 ", item.data?.jobId ? "admin-notification-bell-state-1" : "admin-notification-bell-state-2"].join('')} onClick={() => openNotification(item)} ><div className="small fw-semibold">{!item.isRead && <span className="d-inline-block rounded-circle bg-primary me-1 admin-notification-bell-6" aria-label="Unread"  />}{item.title}</div><div className="small text-muted">{item.message}</div></button>
+            <button key={item._id} type="button" className={["border-top px-2 py-2 text-start w-100 bg-white admin-notification-bell-5 ", (item.data?.jobId || item.data?.withdrawalId) ? "admin-notification-bell-state-1" : "admin-notification-bell-state-2"].join('')} onClick={() => openNotification(item)} ><div className="small fw-semibold">{!item.isRead && <span className="d-inline-block rounded-circle bg-primary me-1 admin-notification-bell-6" aria-label="Unread"  />}{item.title}</div><div className="small text-muted">{item.message}</div></button>
           ))}
         </div>
       </div>}

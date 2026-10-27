@@ -13,6 +13,9 @@ router.post('/preregister', onboardingLimiter, require('../middleware/upload').u
 router.post('/otp-login/send', otpLimiter, onboarding.sendLoginOTP);
 router.post('/otp-login/verify', otpLimiter, onboarding.verifyLoginOTP);
 
+router.post('/apple/challenge', otpLimiter, technicianAuthController.appleChallenge);
+router.post('/apple', otpLimiter, technicianAuthController.appleLogin);
+
 router.post('/activation/send-otp', technicianAuthController.sendActivationOTP);
 router.post('/activation/complete', technicianAuthController.activateTechnician);
 

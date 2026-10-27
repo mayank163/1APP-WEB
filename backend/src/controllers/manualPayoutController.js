@@ -8,6 +8,7 @@ const wrap = fn => async (req,res,next) => { try {
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) throw fail('Request body must be a JSON object.');
   await fn(req,res);
 } catch(e) { next(e); } };
+const notifications = require('../services/notificationService');
 const bankProvider = require('../services/bankPayoutProvider');
 const validId = id => { if (!mongoose.isValidObjectId(id)) throw fail('Invalid withdrawal ID.'); };
 const masked = bank => bank ? { accountHolder: bank.accountHolder, bankName: bank.bankName, accountType: bank.accountType, last4: bank.last4, version: bank.version, updatedAt: bank.updatedAt } : null;
@@ -52,6 +53,7 @@ exports.request = wrap(async (req,res) => {
   if (!requestKey || !/^[A-Za-z0-9_-]{8,100}$/.test(requestKey)) throw fail('Idempotency-Key header is required (8–100 letters, numbers, underscores or hyphens).');
   let withdrawal, created = false;
   await mongoose.connection.transaction(async session => {
+    created = false;
     const user = await lockUser(req.user._id, session);
     withdrawal = await Withdrawal.findOne({ technician: user._id, requestKey }).session(session);
     if (withdrawal) {
@@ -74,6 +76,15 @@ exports.request = wrap(async (req,res) => {
     created = true;
   });
   // Never serialize encrypted fields even when present on a newly created document.
+  if (created) {
+    const data = { withdrawalId: String(withdrawal._id), status: withdrawal.status };
+    const amount = `USD ${(withdrawal.amountCents / 100).toFixed(2)}`;
+    // Deliver only after commit; idempotent POST replays must not create alerts.
+    await Promise.allSettled([
+      notifications.sendToAdmins({ type: 'withdrawal_requested', title: 'New withdrawal request', message: `A technician requested ${amount}. Review the withdrawal request.`, data }, req.user),
+      notifications.sendToTechnician(req.user._id, { type: 'withdrawal_requested', title: 'Withdrawal requested', message: `Your ${amount} withdrawal request is awaiting review.`, data })
+    ]);
+  }
   const safe = withdrawal.toObject(); delete safe.encryptedBankSnapshot;
   res.status(created ? 201 : 200).json({ success: true, data: { withdrawal: safe } });
 });
@@ -81,11 +92,13 @@ exports.history = wrap(async (req,res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   if (!Number.isSafeInteger(page)) throw fail('Invalid page.');
   const filter = { technician: req.user._id };
+  if (req.query.withdrawalId) { validId(req.query.withdrawalId); filter._id = req.query.withdrawalId; }
   const [withdrawals,total] = await Promise.all([Withdrawal.find(filter).sort('-createdAt').skip((page-1)*20).limit(20), Withdrawal.countDocuments(filter)]);
   res.json({ success: true, data: { withdrawals, pagination: { page, limit: 20, total } } });
 });
 exports.list = wrap(async (req,res) => {
   const filter = {};
+  if (req.query.withdrawalId) { validId(req.query.withdrawalId); filter._id = req.query.withdrawalId; }
   if (req.query.status) {
     if (!['pending','approved','processing','sent','paid','rejected','cancelled','failed'].includes(req.query.status)) throw fail('Invalid status.');
     filter.status = req.query.status;
@@ -116,8 +129,9 @@ exports.transition = wrap(async (req,res) => {
   if (req.params.action === 'mark-sent' && (!reference || reference.length > 200)) throw fail('A bank transfer reference of 1–200 characters is required.');
   if (req.params.action === 'mark-paid' && req.body.paymentCompletedConfirmed !== true) throw fail('Confirm the bank transfer completed successfully.');
   if (req.params.action === 'mark-failed' && req.body.fundsReturnedConfirmed !== true) throw fail('Confirm funds were not delivered or have been returned before releasing the reservation.');
-  let withdrawal;
+  let withdrawal, changed = false;
   await mongoose.connection.transaction(async session => {
+    changed = false;
     withdrawal = await Withdrawal.findById(req.params.id).select('+encryptedBankSnapshot').session(session);
     if (!withdrawal) throw fail('Withdrawal not found.',404);
     await lockUser(withdrawal.technician,session);
@@ -144,7 +158,15 @@ exports.transition = wrap(async (req,res) => {
     }
     withdrawal.auditHistory.push({ action: req.params.action, actor: req.user._id, at: now, note: reason || reference });
     await withdrawal.save({ session });
+    changed = true;
   });
+  if (changed) {
+    await Promise.allSettled([notifications.sendToTechnician(withdrawal.technician, {
+      type: 'withdrawal_updated', title: 'Withdrawal updated',
+      message: `Your USD ${(withdrawal.amountCents / 100).toFixed(2)} withdrawal is ${withdrawal.status}.`,
+      data: { withdrawalId: String(withdrawal._id), status: withdrawal.status }
+    })]);
+  }
   const safe = withdrawal.toObject(); delete safe.encryptedBankSnapshot;
   res.json({ success: true, data: { withdrawal: safe } });
 });

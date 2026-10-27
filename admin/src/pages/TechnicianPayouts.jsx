@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Form, Modal, Alert } from 'react-bootstrap';
 import {
@@ -31,6 +32,22 @@ const actions = {
   ],
 };
 export default function TechnicianPayouts() {
+  const [searchParams] = useSearchParams();
+  const withdrawalId = searchParams.get('withdrawalId');
+  useEffect(() => {
+    if (!withdrawalId) return;
+    let cancelled = false;
+    adminApi.getWithdrawals({ withdrawalId }).then(result => {
+      if (cancelled) return;
+      const row = result.data.withdrawals[0];
+      setSelected(row || null);
+      setDialog(null);
+      setBank(null);
+      setDetailTab('Overview');
+      if (!row) setError('Withdrawal request not found or unavailable.');
+    }).catch(() => { if (!cancelled) setError('Could not open withdrawal request.'); });
+    return () => { cancelled = true; };
+  }, [withdrawalId]);
   const { can } = useAdminAuth();
   const canWrite = can('technician_jobs', 'write');
   const [payoutMode, setPayoutMode] = useState('manual');

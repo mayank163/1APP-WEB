@@ -15,6 +15,7 @@ const userSchema = new mongoose.Schema({
         match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid email address']
     },
     appleId: { type: String, select: false },
+    technicianAppleId: { type: String, select: false },
     password: {
         type: String,
         required: [true, 'Please provide a password'],
@@ -222,6 +223,7 @@ userSchema.index(
     { unique: true, partialFilterExpression: { accountStatus: { $in: usableAccountStatuses } } }
 );
 
+userSchema.index({ technicianAppleId: 1 }, { unique: true, partialFilterExpression: { technicianAppleId: { $type: 'string' } } });
 userSchema.index({ appleId: 1 }, { unique: true, partialFilterExpression: { appleId: { $type: 'string' } } });
 
 // Hash password before saving
