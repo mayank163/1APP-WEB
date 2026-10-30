@@ -241,6 +241,12 @@ exports.updateBookingStatus = async (req, res, next) => {
             .populate('user')
             .populate('services.service');
 
+        if (statusChanged && ['Cancelled', 'Completed'].includes(updatedBooking.status)) {
+            await require('../services/adminAlerts').bookingAlert(updatedBooking, updatedBooking.status === 'Cancelled' ? 'booking_cancelled' : 'job_completed', `Booking status changed to ${updatedBooking.status}.`, `:${updatedBooking.updatedAt?.toISOString() || updatedBooking.status}`);
+        }
+        if (paymentStatus === 'Failed' && booking.paymentStatus !== 'Failed') {
+            await require('../services/adminAlerts').bookingAlert(updatedBooking, 'payment_failed', 'A booking payment was marked as failed.', `:${updatedBooking.updatedAt?.toISOString() || 'failed'}`);
+        }
         if (updatedBooking.status === 'Confirmed') {
             try {
                 await ensureTechnicianJobForBooking(updatedBooking, req.user._id, req.user);

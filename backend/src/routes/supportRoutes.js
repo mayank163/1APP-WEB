@@ -92,6 +92,8 @@ router.post('/tickets', ticketMedia, wrap(async (req, res) => {
     if (uploaded.length > 5) throw fail(400, 'Up to 5 attachments are supported.');
     const attachments = await Promise.all(uploaded.map(file => attachmentFor({ file })));
     const ticket = await Ticket.create({ ticketId: `TK-${randomUUID().slice(0, 8).toUpperCase()}`, requester: req.user._id, subject, description, category, subcategory, relatedBooking, relatedBookingLabel, priority, attachments, unreadAdmin: 1, audit: [{ action: 'Ticket created', actor: req.user.name }] });
+    const refund = /refund/i.test(`${category} ${subcategory} ${subject}`);
+    await require('../services/adminAlerts').alert({ key: `support_created:${ticket._id}`, type: refund ? 'refund_requested' : 'support_ticket_created', title: refund ? 'Refund support request' : 'New complaint / support ticket', message: `A ${req.user.role === 'technician' ? 'technician' : 'customer'} opened a support ticket.`, resource: 'support', data: { ticketId: String(ticket._id) } });
     notify(ticket);
     res.status(201).json({ success: true, data: ticket });
 }));

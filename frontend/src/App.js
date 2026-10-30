@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
+import RouteErrorBoundary from './components/RouteErrorBoundary';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -12,33 +13,60 @@ import Footer from './components/Footer';
 import PrivateRoute from './components/PrivateRoute';
 import ScrollManager from './components/ScrollManager';
 
-import Home from './pages/Home';
-import Services from './pages/Services';
-import ServiceDetail from './pages/ServiceDetail';
-import Cart from './pages/Cart';
-import Bookings from './pages/Bookings';
-import Profile from './pages/Profile';
-import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
-import ForgotPassword from './pages/ForgotPassword';
-import OtpVerify from './pages/OtpVerify';
-import ResetPassword from './pages/ResetPassword';
-import ChangePassword from './pages/ChangePassword';
-import TermsAndConditions from './pages/TermsAndConditions';
-import PrivacyPolicy from './pages/PrivacyPolicy';
-import ContactUs from './pages/ContactUs';
-import AntiDiscrimination from './pages/AntiDiscrimination';
-import Reviews from './pages/Reviews';
-import AboutUs from './pages/AboutUs';
-import Blogs from './pages/Blogs';
-import BlogDetail from './pages/BlogDetail';
-import TechnicianDashboard from './pages/TechnicianDashboard';
-import TechnicianActivation from './pages/TechnicianActivation';
-import TechnicianOnboarding from './pages/TechnicianOnboarding';
-import TechnicianChat from './pages/TechnicianChat';
-import UserChat from './pages/UserChat';
-import SupportCenter from './pages/SupportCenter';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { useSocket } from './context/SocketContext';
+
+const Home = lazy(() => import('./pages/Home'));
+const Services = lazy(() => import('./pages/Services'));
+const ServiceDetail = lazy(() => import('./pages/ServiceDetail'));
+const Cart = lazy(() => import('./pages/Cart'));
+const Bookings = lazy(() => import('./pages/Bookings'));
+const Profile = lazy(() => import('./pages/Profile'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const SignupPage = lazy(() => import('./pages/SignupPage'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const OtpVerify = lazy(() => import('./pages/OtpVerify'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const ChangePassword = lazy(() => import('./pages/ChangePassword'));
+const TermsAndConditions = lazy(() => import('./pages/TermsAndConditions'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const ContactUs = lazy(() => import('./pages/ContactUs'));
+const AntiDiscrimination = lazy(() => import('./pages/AntiDiscrimination'));
+const Reviews = lazy(() => import('./pages/Reviews'));
+const AboutUs = lazy(() => import('./pages/AboutUs'));
+const Blogs = lazy(() => import('./pages/Blogs'));
+const BlogDetail = lazy(() => import('./pages/BlogDetail'));
+const TechnicianDashboard = lazy(() => import('./pages/TechnicianDashboard'));
+const TechnicianActivation = lazy(() => import('./pages/TechnicianActivation'));
+const TechnicianOnboarding = lazy(() => import('./pages/TechnicianOnboarding'));
+const TechnicianChat = lazy(() => import('./pages/TechnicianChat'));
+const UserChat = lazy(() => import('./pages/UserChat'));
+const SupportCenter = lazy(() => import('./pages/SupportCenter'));
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 
@@ -55,6 +83,8 @@ const AppShell = () => {
       <ScrollManager />
       {!isAuth && !isOnboarding && <NavigationBar />}
       <main className="flex-grow-1">
+        <RouteErrorBoundary>
+        <Suspense fallback={<div className="container py-5" role="status">Loading page...</div>}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/services" element={<Services />} />
@@ -70,7 +100,7 @@ const AppShell = () => {
           <Route path="/change-password" element={<PrivateRoute><ChangePassword /></PrivateRoute>} />
           <Route path="/checkout" element={<Navigate to="/cart" replace />} />
           <Route path="/bookings" element={<PrivateRoute><Bookings /></PrivateRoute>} />
-          <Route path="/technician" element={<PrivateRoute><TechnicianDashboard /></PrivateRoute>} />
+          <Route path="/technician" element={<PrivateRoute roles={['technician']}><TechnicianDashboard /></PrivateRoute>} />
           <Route path="/technician-chat" element={<PrivateRoute><SupportCenter socket={socket} /></PrivateRoute>} />
           <Route path="/legacy-technician-chat" element={<PrivateRoute><TechnicianChat /></PrivateRoute>} />
           <Route path="/support-chat" element={<PrivateRoute><SupportCenter socket={socket} /></PrivateRoute>} />
@@ -85,7 +115,10 @@ const AppShell = () => {
           <Route path="/about" element={<AboutUs />} />
           <Route path="/blogs" element={<Blogs />} />
           <Route path="/blogs/:id" element={<BlogDetail />} />
+          <Route path="*" element={<div className="container py-5"><h1>Page not found</h1><a href="/">Go to home</a></div>} />
         </Routes>
+        </Suspense>
+        </RouteErrorBoundary>
       </main>
       {!isOnboarding && <Footer widgetOnly={isAuth || ['/support', '/support-chat', '/technician-chat'].includes(pathname)} />}
       <ToastContainer position="bottom-right" autoClose={3000} />

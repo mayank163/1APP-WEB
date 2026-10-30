@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const API = axios.create({
-    baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5001/api',
+    baseURL: process.env.REACT_APP_API_URL || '/api',
     timeout: 30000
 });
 
@@ -61,7 +61,8 @@ const adminApi = {
     // ─── Dashboard ─────────────────────────────────────────────────────────────
     getStats: async (params = {}) => (await API.get('/admin/stats', { params })).data,
     getNotifications: async () => (await API.get('/notifications')).data,
-    markNotificationsRead: async () => (await API.patch('/notifications/read')).data,
+    markNotificationRead: async (id) => (await API.patch(`/notifications/${encodeURIComponent(id)}/read`)).data,
+    markNotificationsRead: async () => (await API.patch('/notifications/read-all')).data,
     registerNotificationToken: async (token) => (await API.post('/notifications/token', { token })).data,
 
     // ─── Bookings ──────────────────────────────────────────────────────────────
@@ -90,7 +91,7 @@ const adminApi = {
     deleteTechnicianJobTemplate: async (id) => (await API.delete(`/admin/technician-job-templates/${id}`)).data,
     getTechnicianJobTemplates: async () => (await API.get('/admin/technician-job-templates')).data,
     createTechnicianJobTemplate: async (payload) => (await API.post('/admin/technician-job-templates', payload)).data,
-    getJobRoutingCandidates: async (jobId) => (await API.get(`/admin/technician-jobs/${jobId}/routing-candidates`)).data,
+    getJobRoutingCandidates: async (jobId, params = {}) => (await API.get(`/admin/technician-jobs/${jobId}/routing-candidates`, { params })).data,
     sendJobInvitation: async (jobId, payload) => (await API.post(`/admin/technician-jobs/${jobId}/invitations`, payload)).data,
     saveTechnicianNote: async (id, note) => (await API.patch(`/admin/technicians/${id}/note`, { note })).data,
     getTechnicianFinancials: async (id, params = {}) => (await API.get(`/admin/technicians/${id}/financials`, { params })).data,

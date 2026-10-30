@@ -29,7 +29,10 @@ const NotificationBell = () => {
   }, [open]);
 
   useEffect(() => {
-    adminApi.getNotifications().then(response => setItems(response.data?.notifications || [])).catch(() => {});
+    let active = true;
+    const refresh = () => adminApi.getNotifications().then(response => { if (active) setItems(response.data?.notifications || []); }).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 60000);
     const onNotification = ({ notification }) => {
       if (!notification) return;
       console.info('[Notification] Live socket notification received', { id: notification._id, type: notification.type });
@@ -37,7 +40,7 @@ const NotificationBell = () => {
       toast.info(notification.message ? `${notification.title}: ${notification.message}` : notification.title || 'New notification');
     };
     socket.on('notification:new', onNotification);
-    return () => socket.off('notification:new', onNotification);
+    return () => { active = false; clearInterval(timer); socket.off('notification:new', onNotification); };
   }, []);
 
   const toggle = () => {
@@ -56,12 +59,19 @@ const NotificationBell = () => {
         await adminApi.markNotificationRead(item._id);
       } catch {
         setItems(previous => previous.map(notification => notification._id === item._id ? { ...notification, isRead: false } : notification));
+        toast.error('Could not mark the notification as read. Please try again.');
+        return;
       }
     }
 
     if (item.data?.withdrawalId) {
       setOpen(false);
       navigate(`/technician-payouts?withdrawalId=${encodeURIComponent(item.data.withdrawalId)}`);
+      return;
+    }
+    if (item.data?.ticketId || item.data?.technicianId || item.data?.bookingId || item.type === 'daily_summary' || item.type === 'payment_failed') {
+      setOpen(false);
+      navigate(item.data?.ticketId ? `/support?ticket=${encodeURIComponent(item.data.ticketId)}` : item.data?.technicianId ? `/technician-verification?technician=${encodeURIComponent(item.data.technicianId)}` : item.type === 'daily_summary' ? '/' : item.data?.bookingId ? `/bookings?bookingId=${encodeURIComponent(item.data.bookingId)}` : '/bookings');
       return;
     }
     const jobId = item.data?.jobId;
@@ -81,7 +91,7 @@ const NotificationBell = () => {
         {notificationError && <div className="small text-danger px-2 py-2">{notificationError}</div>}
         <div className="admin-notification-bell-4" >
           {items.length === 0 ? <div className="text-muted small px-2 py-3">No notifications yet.</div> : items.map(item => (
-            <button key={item._id} type="button" className={["border-top px-2 py-2 text-start w-100 bg-white admin-notification-bell-5 ", (item.data?.jobId || item.data?.withdrawalId) ? "admin-notification-bell-state-1" : "admin-notification-bell-state-2"].join('')} onClick={() => openNotification(item)} ><div className="small fw-semibold">{!item.isRead && <span className="d-inline-block rounded-circle bg-primary me-1 admin-notification-bell-6" aria-label="Unread"  />}{item.title}</div><div className="small text-muted">{item.message}</div></button>
+            <button key={item._id} type="button" className={["border-top px-2 py-2 text-start w-100 bg-white admin-notification-bell-5 ", (item.data?.jobId || item.data?.withdrawalId || item.data?.bookingId || item.data?.ticketId || item.data?.technicianId || item.type === 'daily_summary' || item.type === 'payment_failed') ? "admin-notification-bell-state-1" : "admin-notification-bell-state-2"].join('')} onClick={() => openNotification(item)} ><div className="small fw-semibold">{!item.isRead && <span className="d-inline-block rounded-circle bg-primary me-1 admin-notification-bell-6" aria-label="Unread"  />}{item.title}{item.data?.priority && <span className="ms-2 text-muted">({item.data.priority})</span>}</div><div className="small text-muted">{item.message}</div><time className="small text-muted" dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : ''}</time></button>
           ))}
         </div>
       </div>}

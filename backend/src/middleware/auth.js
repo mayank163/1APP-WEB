@@ -17,11 +17,14 @@ const protect = async (req, res, next) => {
         if (decoded.role === 'admin') {
             currentUser = await Admin.findById(decoded.id);
         }
-        if (!currentUser) {
+        if (!currentUser && decoded.role !== 'admin') {
             currentUser = await User.findById(decoded.id);
         }
         if (!currentUser) {
             return res.status(401).json({ success: false, message: 'User no longer exists.' });
+        }
+        if (decoded.role === 'admin' && !currentUser.isActive) {
+            return res.status(403).json({ success: false, message: 'Your account is inactive.' });
         }
         if (currentUser.accountStatus === 'inactive') {
             return res.status(403).json({ success: false, message: 'This account is inactive. Please create a new account.' });
@@ -51,6 +54,9 @@ const restrictTo = (...roles) => {
 const checkPermission = (resource, requiredAccess) => {
     return (req, res, next) => {
         const admin = req.user;
+        if (!admin || admin.constructor?.modelName !== 'Admin' || !admin.isActive) {
+            return res.status(403).json({ success: false, message: 'An active admin account is required.' });
+        }
         // Super admins bypass all permission checks
         if (admin.isSuperAdmin) return next();
 

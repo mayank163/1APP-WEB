@@ -1,5 +1,6 @@
 import './styles/App.css';
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
+import RouteErrorBoundary from './components/RouteErrorBoundary';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
@@ -8,27 +9,47 @@ import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import MainLayout from './layouts/MainLayout';
 
 // Pages
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import BookingManagement from './pages/BookingManagement';
-import Categories from './pages/Categories';
-import CategoryManagement from './pages/CategoryManagement';
-import SubcategoryManagement from './pages/SubcategoryManagement';
-import UserManagement from './pages/UserManagement';
-import OfferManagement from './pages/OfferManagement';
-import BlogManagement from './pages/BlogManagement';
-import TechnicianJobs from './pages/TechnicianJobs';
-import JobTemplates from './pages/JobTemplates';
-import TechnicianVerification from './pages/TechnicianVerification';
-import TechnicianPayouts from './pages/TechnicianPayouts';
-import TechnicianOverview from './pages/TechnicianOverview';
-import SubAdminManagement from './pages/SubAdminManagement';
-import TypeManagement from './pages/TypeManagement';
-import TechnicianChat from './pages/TechnicianChat';
-import SupportCenter from './pages/SupportCenter';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import socket from './services/socket';
-import PlanManagement from './pages/PlanManagement';
+
 import { getAdminNavItems } from './navigation/adminNavigation';
+
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const BookingManagement = lazy(() => import('./pages/BookingManagement'));
+const Categories = lazy(() => import('./pages/Categories'));
+const CategoryManagement = lazy(() => import('./pages/CategoryManagement'));
+const SubcategoryManagement = lazy(() => import('./pages/SubcategoryManagement'));
+const UserManagement = lazy(() => import('./pages/UserManagement'));
+const OfferManagement = lazy(() => import('./pages/OfferManagement'));
+const BlogManagement = lazy(() => import('./pages/BlogManagement'));
+const TechnicianJobs = lazy(() => import('./pages/TechnicianJobs'));
+const JobTemplates = lazy(() => import('./pages/JobTemplates'));
+const TechnicianVerification = lazy(() => import('./pages/TechnicianVerification'));
+const TechnicianPayouts = lazy(() => import('./pages/TechnicianPayouts'));
+const TechnicianOverview = lazy(() => import('./pages/TechnicianOverview'));
+const SubAdminManagement = lazy(() => import('./pages/SubAdminManagement'));
+const TypeManagement = lazy(() => import('./pages/TypeManagement'));
+const TechnicianChat = lazy(() => import('./pages/TechnicianChat'));
+const SupportCenter = lazy(() => import('./pages/SupportCenter'));
+const PlanManagement = lazy(() => import('./pages/PlanManagement'));
 
 const AdminPrivateRoute = ({ children }) => {
   const { admin, loading } = useAdminAuth();
@@ -67,7 +88,9 @@ function AppRoutes() {
   const { can } = useAdminAuth();
   return (
     <HashRouter>
-      <Routes>
+      <RouteErrorBoundary>
+        <Suspense fallback={<div className="container py-5" role="status">Loading page...</div>}>
+        <Routes>
         <Route path="/login" element={<Login />} />
         <Route
           path="/*"
@@ -96,8 +119,11 @@ function AppRoutes() {
           <Route path="sub-admins" element={<PermRoute resource="sub_admins" access="read"><SubAdminManagement /></PermRoute>} />
           <Route path="work-types" element={<PermRoute resource="work_types" access="read"><TypeManagement /></PermRoute>} />
           <Route path="service-types" element={<PermRoute resource="service_types" access="read"><TypeManagement /></PermRoute>} />
+          <Route path="*" element={<div className="container py-5"><h1>Page not found</h1><a href="#/">Go to home</a></div>} />
         </Route>
       </Routes>
+        </Suspense>
+        </RouteErrorBoundary>
       <ToastContainer position="bottom-right" autoClose={3000} />
     </HashRouter>
   );

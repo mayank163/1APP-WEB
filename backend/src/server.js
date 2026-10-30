@@ -1,13 +1,16 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
+const { getRuntimeConfig, createCorsOptions } = require('./config/runtime');
+const runtime = getRuntimeConfig();
+const corsOptions = createCorsOptions(runtime.origins);
 const express = require('express');
 const app = express();
+app.set('trust proxy', runtime.trustProxy);
 const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const mongoSanitize = require('express-mongo-sanitize');
 const routeRoutes = require("./routes/route.routes");
 const fs = require('fs');
 
@@ -36,95 +39,19 @@ const cartRoutes = require('./routes/cartRoutes');
 const workTypeRoutes = require('./routes/workTypeRoutes');
 const serviceTypeRoutes = require('./routes/serviceTypeRoutes');
 const planRoutes = require('./routes/planRoutes');
-const Service = require('./models/Service');
-const TechnicianJob = require('./models/TechnicianJob');
 
 // Import middleware
 const { xssProtection } = require('./middleware/security');
-
-const dns = require('dns');
-// Set DNS servers. Using Cloudflare and Google DNS.
-dns.setServers(['1.1.1.1', '8.8.8.8']);
-// Database connection
-
-mongoose.connect(process.env.MONGODB_URI)
-    .then(async () => {
-        console.log('✅ MongoDB connected successfully');
-        require('./utils/blogPublication').startBlogPublication();
-        await require('./models/Offer').init();
-        await require('./models/OfferUsage').init();
-        await require('./models/OfferRedemption').init();
-        require('./services/offerReservationCleanup').startOfferReservationCleanup();
-        await require('./models/TechnicianWithdrawal').init();
-        await require('./models/TechnicianPayoutRecipient').init();
-        try { require('./services/bankPayoutWorker').start(); }
-        catch { console.error('Automatic bank payouts are unavailable. Check PAYOUT_PROVIDER and sandbox configuration.'); }
-
-        // Drop stale unique service name index
-        try {
-            await Service.collection.dropIndex('name_1');
-            console.log('Removed old unique service name index');
-        } catch (err) {
-            if (err.codeName !== 'IndexNotFound') {
-                console.warn('Could not remove old service name index:', err.message);
-            }
-        }
-
-        // Drop stale 2dsphere geo index on TechnicianJob.coordinates.
-        // The stored format is { lat, lng } which is NOT valid GeoJSON, so
-        // MongoDB throws "Can't extract geo keys" on every save when this index exists.
-        try {
-            await TechnicianJob.collection.dropIndex('coordinates_2dsphere');
-            console.log('Removed stale TechnicianJob coordinates_2dsphere index');
-        } catch (err) {
-            if (err.codeName !== 'IndexNotFound') {
-                console.warn('Could not remove TechnicianJob geo index:', err.message);
-            }
-        }
-
-        // Replace global email/phone uniqueness with uniqueness for usable accounts.
-        try {
-            await User.collection.dropIndex('email_1');
-        } catch (err) {
-            if (err.codeName !== 'IndexNotFound') {
-                console.warn('Could not remove old user email index:', err.message);
-            }
-        }
-        try {
-            await User.collection.dropIndex('phone_1');
-        } catch (err) {
-            if (err.codeName !== 'IndexNotFound') {
-                console.warn('Could not remove old user phone index:', err.message);
-            }
-        }
-        try {
-            await User.syncIndexes();
-            console.log('User email and phone indexes are up to date');
-        } catch (err) {
-            console.warn('Could not update user indexes:', err.message);
-        }
-    })
-    .catch(err => console.error('❌ MongoDB connection error:', err));
-
 
 // ========== UPLOADS FOLDER - SAHI PATH ==========
 // ✅ Uploads src folder mein hai
 const uploadsPath = path.join(__dirname, '..', 'uploads');
 
-if (fs.existsSync(uploadsPath)) {
-    const files = fs.readdirSync(uploadsPath);
-    console.log('📁 Files in uploads:', files);
-} else {
-    console.log('❌ Uploads folder not found! Creating...');
-    fs.mkdirSync(uploadsPath, { recursive: true });
-}
+fs.mkdirSync(uploadsPath, { recursive: true });
 
 const io = new Server(server, {
-    cors: {
-        origin: '*',
-        methods: ['GET', 'POST'],
-        credentials: false
-    },
+    cors: corsOptions,
+    allowRequest: (req, callback) => callback(null, !req.headers.origin || runtime.origins.includes(req.headers.origin)),
     pingInterval: 25000,
     pingTimeout: 60000,
     transports: ['websocket', 'polling']
@@ -160,7 +87,7 @@ const { setIO } = require('./utils/socketInstance');
 setIO(io);
 const { createTechnicianPresence } = require('./socket/technicianPresence');
 const technicianPresence = createTechnicianPresence({ io, User });
-technicianPresence.start();
+
 
 
 // ========== SERVE STATIC FILES ==========
@@ -169,20 +96,18 @@ console.log('✅ Serving static files from:', uploadsPath);
 
 // Security middleware
 app.use(helmet());
-app.use(cors({
-    // origin: ['http://1app-frontend.s3-website-us-west-1.amazonaws.com','http://1app-admin.s3-website-us-west-1.amazonaws.com','*','http://localhost:3000','http://localhost:3001'],
-    origin: '*',
-    credentials: true,
-    optionsSuccessStatus: 200
-}));
+app.use(cors(corsOptions));
 
-// // Rate limiting
-// const limiter = rateLimit({
-//     windowMs: 15 * 60 * 1000,
-//     max: 100,
-//     message: 'Too many requests from this IP, please try again later.'
-// });
-// app.use('/api', limiter);
+// Rate limiting
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: runtime.apiRateLimit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: req => ['/health', '/ready'].includes(req.path),
+    message: { success: false, message: 'Too many requests from this IP, please try again later.' }
+});
+app.use('/api', limiter);
 
 // Body parser
 app.use(express.json({ limit: '10mb' }));
@@ -228,17 +153,12 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-// Error handling middleware
-app.use((err, req, res, next) => {
-    console.error('Error:', err.stack);
-
-    const statusCode = err.statusCode || 500;
-    res.status(statusCode).json({
-        success: false,
-        message: err.message || 'Internal server error',
-        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
-    });
+app.get('/api/ready', (req, res) => {
+    const ready = mongoose.connection.readyState === 1 && !shuttingDown;
+    res.status(ready ? 200 : 503).json({ success: ready, message: ready ? 'Ready' : 'Service unavailable' });
 });
+
+app.use(require('./middleware/errorHandler'));
 
 // 404 handler
 app.use((req, res) => {
@@ -262,6 +182,7 @@ io.on("connection", (socket) => {
     registerChatHandlers(io, socket);
     technicianPresence.register(socket);
     if (socket.userRole === 'admin') {
+        socket.join(`admin:${socket.user._id}`);
         if (socket.user.isActive && (socket.user.isSuperAdmin || socket.user.permissions.some(p => p.resource === 'support' && ['read', 'both'].includes(p.access)))) socket.join('support:admins');
     } else if (['user', 'technician'].includes(socket.userRole)) {
         socket.join(`support:user:${socket.user._id}`);
@@ -270,111 +191,13 @@ io.on("connection", (socket) => {
     // Listen for message from frontend
     socket.on("sendMessage", (data) => {
 
-        console.log("Received:", data);
-
         socket.emit("reply", {
             message: "Backend received your message"
         });
 
     });
 
-    // Join/leave request-scoped rooms for live chat & status updates
-    socket.on('request:join', (requestId) => {
-        if (requestId) {
-            socket.join(`request:${requestId}`);
-            console.log(`[Socket] ${socket.id} joined request room: ${requestId}`);
-        }
-    });
-
-    socket.on('request:leave', (requestId) => {
-        if (requestId) {
-            socket.leave(`request:${requestId}`);
-            console.log(`[Socket] ${socket.id} left request room: ${requestId}`);
-        }
-    });
-
-    // ── Technician live location ──────────────────────────────────────────────
-    //
-    // Flutter developer: emit this event with the payload below.
-    // The server will NOT write to MongoDB — it only relays in real-time.
-    //
-    // Event name : 'technician:location'
-    // Payload    : {
-    //   jobId        : String   — the TechnicianJob._id this technician is working
-    //   technicianId : String   — the User._id of the technician (req.user._id)
-    //   lat          : Number   — current latitude  (e.g. 28.6139)
-    //   lng          : Number   — current longitude (e.g. 77.2090)
-    // }
-    //
-    // Example (Dart / socket_io_client):
-    //   socket.emit('technician:location', {
-    //     'jobId':        job.id,
-    //     'technicianId': user.id,
-    //     'lat':          position.latitude,
-    //     'lng':          position.longitude,
-    //   });
-    //
-    // Admin receives the same event on:
-    //   • room  job:{jobId}  — when the admin has called job:watch(jobId)
-    //   • room  admin        — always (all admin portal sockets)
-    // Both carry the same payload plus a server-generated `ts` (epoch ms).
-    //
-    socket.on('technician:location', ({ jobId, technicianId, lat, lng }) => {
-        if (!jobId || lat == null || lng == null) return;
-
-        const payload = { jobId, technicianId, lat, lng, ts: Date.now() };
-
-        // 1. Forward to the job-specific room (admin watching this exact job)
-        io.to(`job:${jobId}`).emit('technician:location', payload);
-
-        // 2. Also forward to the global admin room so the admin sees ALL
-        //    riders without having to join per-job rooms first.
-        io.to('admin').emit('technician:location', payload);
-
-        console.log(`[Socket] technician:location → job:${jobId}, admin | lat=${lat} lng=${lng} technicianId=${technicianId}`);
-    });
-
-    // Admin joins a job room to watch live technician location
-    socket.on('job:watch', (jobId) => {
-        if (jobId) {
-            socket.join(`job:${jobId}`);
-            console.log(`[Socket] ${socket.id} watching job: ${jobId}`);
-        }
-    });
-
-    socket.on('job:unwatch', (jobId) => {
-        if (jobId) {
-            socket.leave(`job:${jobId}`);
-            console.log(`[Socket] ${socket.id} stopped watching job: ${jobId}`);
-        }
-    });
-
-    // Admin joins a global room to receive job-level broadcasts
-    socket.on('admin:join', () => {
-        if (socket.userRole !== 'admin' || !socket.user.isActive) return;
-        socket.join('admin');
-        console.log(`[Socket] ${socket.id} joined admin room`);
-    });
-
-    socket.on('admin:leave', () => {
-        socket.leave('admin');
-        console.log(`[Socket] ${socket.id} left admin room`);
-    });
-
-    // Technician joins their own room to receive verification updates
-    socket.on('technician:join', (technicianId) => {
-        if (technicianId) {
-            socket.join(`technician:${technicianId}`);
-            console.log(`[Socket] ${socket.id} joined technician room: ${technicianId}`);
-        }
-    });
-
-    socket.on('technician:leave', (technicianId) => {
-        if (technicianId) {
-            socket.leave(`technician:${technicianId}`);
-            console.log(`[Socket] ${socket.id} left technician room: ${technicianId}`);
-        }
-    });
+    require('./socket/jobHandlers').registerJobHandlers(io, socket);
 
     // Customer joins their own room for realtime booking notifications.
     socket.on('user:join', (userId) => {
@@ -397,9 +220,45 @@ io.on("connection", (socket) => {
 
 });
 
-const PORT = process.env.PORT;
-
-server.listen(PORT , () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`📍 Environment: ${process.env.NODE_ENV}`);
+let shuttingDown = false;
+let stopJobs = () => {};
+let startupStage = 'connecting to MongoDB';
+async function start() {
+    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    // Initialize critical uniqueness constraints before accepting payments.
+    for (const name of ['User', 'Admin', 'TechnicianJob', 'Offer', 'OfferUsage', 'OfferRedemption', 'TechnicianWithdrawal', 'TechnicianPayoutRecipient', 'PaymentAttempt', 'Booking']) {
+        startupStage = `initializing ${name} indexes`;
+        await require(`./models/${name}`).init();
+    }
+    startupStage = `listening on port ${runtime.port}`;
+    await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(runtime.port, () => { server.removeListener('error', reject); resolve(); });
+    });
+    startupStage = 'starting background services';
+    technicianPresence.start();
+    if (runtime.backgroundJobs) stopJobs = require('./services/backgroundJobs').startBackgroundJobs();
+    console.log(`Server listening on port ${runtime.port}`);
+}
+async function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    technicianPresence.stop();
+    const deadline = setTimeout(() => process.exit(1), 15000);
+    deadline.unref();
+    try {
+        await stopJobs();
+        await new Promise(resolve => io.close(resolve));
+        await mongoose.disconnect();
+    } finally { clearTimeout(deadline); }
+}
+process.once('SIGTERM', () => shutdown().catch(() => { process.exitCode = 1; }));
+process.once('SIGINT', () => shutdown().catch(() => { process.exitCode = 1; }));
+start().catch(async (error) => {
+    // Keep connection credentials out of logs while retaining the actual failure.
+    const message = String(error?.message || error)
+        .replace(/mongodb(?:\+srv)?:\/\/[^\s]+/gi, '[redacted MongoDB URI]');
+    console.error(`Backend startup failed while ${startupStage}: ${message}`);
+    await shutdown();
+    process.exitCode = 1;
 });

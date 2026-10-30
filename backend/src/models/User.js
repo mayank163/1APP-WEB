@@ -216,7 +216,7 @@ const userSchema = new mongoose.Schema({
 const usableAccountStatuses = ['active', 'invited', 'suspended', 'blocked'];
 userSchema.index(
     { email: 1 },
-    { unique: true, sparse: true, partialFilterExpression: { accountStatus: { $in: usableAccountStatuses } } }
+    { unique: true, partialFilterExpression: { email: { $type: 'string' }, accountStatus: { $in: usableAccountStatuses } } }
 );
 userSchema.index(
     { phone: 1 },

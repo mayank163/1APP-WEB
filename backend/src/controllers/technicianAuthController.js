@@ -270,6 +270,7 @@ exports.completeSignup = async (req, res, next) => {
     await technician.validate();
     pendingRegistrations.delete(pendingKey);
     await technician.save();
+    await require('../services/adminAlerts').alert({ key: `technician_registered:${technician._id}`, type: 'technician_registered', title: 'New technician registration', message: 'A new technician has registered.', resource: 'technician_verification', priority: 'medium', data: { technicianId: String(technician._id) } });
     await saveFcmToken(technician, req.body.fcmToken);
     await sendTokenResponse(technician, 201, res);
   } catch (error) { next(error); }
@@ -560,6 +561,7 @@ exports.uploadTechnicianDocuments = async (req, res, next) => {
 
     await technician.save();
 
+    await require('../services/adminAlerts').alert({ key: `documents_uploaded:${technician._id}:${technician.updatedAt.toISOString()}`, type: 'documents_submitted', title: 'Documents awaiting verification', message: 'A technician uploaded documents for review.', resource: 'technician_verification', priority: 'medium', data: { technicianId: String(technician._id) } });
     res.status(200).json({ success: true, message: 'Documents uploaded successfully', data: { user: technician } });
   } catch (error) {
     next(error);
@@ -617,6 +619,7 @@ exports.reuploadDocument = async (req, res, next) => {
     technician.technicianProfile = prev;
     await technician.save();
 
+    await require('../services/adminAlerts').alert({ key: `documents_uploaded:${technician._id}:${technician.updatedAt.toISOString()}`, type: 'documents_submitted', title: 'Documents awaiting verification', message: 'A technician uploaded documents for review.', resource: 'technician_verification', priority: 'medium', data: { technicianId: String(technician._id) } });
     res.status(200).json({ success: true, message: 'Document re-uploaded. Pending admin review.', data: { document: updated } });
   } catch (error) {
     next(error);
@@ -668,6 +671,7 @@ exports.submitForVerification = async (req, res, next) => {
       submittedAt: new Date(),
     };
     await technician.save();
+    await require('../services/adminAlerts').alert({ key: `documents_submitted:${technician._id}:${technician.technicianProfile.submittedAt.toISOString()}`, type: 'documents_submitted', title: 'Documents awaiting verification', message: 'A technician submitted an application for verification.', resource: 'technician_verification', priority: 'medium', data: { technicianId: String(technician._id) } });
     res.status(200).json({ success: true, message: 'Technician application submitted for verification', data: { user: technician } });
   } catch (error) {
     next(error);

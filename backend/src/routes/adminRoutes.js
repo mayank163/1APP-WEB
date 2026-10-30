@@ -3,8 +3,10 @@ const router = express.Router();
 const adminController = require('../controllers/adminController');
 const { protect, checkPermission } = require('../middleware/auth');
 
+const { authIpLimiter, authAccountLimiter } = require('../middleware/authRateLimit');
+
 // Public
-router.post('/login', adminController.login);
+router.post('/login', authIpLimiter, authAccountLimiter, adminController.login);
 
 
 // All routes below require a valid admin token

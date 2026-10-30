@@ -625,6 +625,7 @@ const updateTechnicianJobStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Job not found' });
     }
 
+    const cancellingJob = job.status !== 'cancelled' && status === 'cancelled';
     const publishingDraft = job.status === 'draft' && status === 'open';
     if (publishingDraft && getPayAmount(job.pay) <= 0) {
       return res.status(400).json({ success: false, message: 'Set the technician pay in the draft before publishing this work order.' });
@@ -648,6 +649,7 @@ const updateTechnicianJobStatus = async (req, res, next) => {
     }
 
     await job.save();
+    if (cancellingJob) await require('../services/adminAlerts').alert({ key: `job_cancelled:${job._id}:${now.toISOString()}`, type: 'booking_cancelled', title: 'Work order cancelled', message: `A work order was cancelled. Reason: ${String(note || 'Not provided').slice(0, 300)}`, resource: 'technician_jobs', data: { jobId: String(job._id) } });
     if (publishingDraft) await publishJobToTechnicians(job, req.user);
     await syncBookingFromTechnicianJob(job);
     res.status(200).json({ success: true, message: 'Job status updated', data: { job } });

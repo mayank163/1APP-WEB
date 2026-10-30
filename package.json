@@ -12,8 +12,9 @@
     "dev-server": "concurrently \"npm run server\" \"npm run client\"",
     "build": "npm run build --prefix frontend && npm run build --prefix admin",
     "install-all": "npm install && npm install --prefix backend && npm install --prefix frontend && npm install --prefix admin",
-    "clean": "rmdir /s /q node_modules && rmdir /s /q backend\\node_modules && rmdir /s /q frontend\\node_modules && rmdir /s /q admin\\node_modules",
-    "seed": "node backend/src/seeders/seeder.js"
+    "clean": "node scripts/clean.js",
+    "check": "node scripts/check.js",
+    "test": "npm test --prefix backend && npm test --prefix frontend -- --watchAll=false --runInBand --watchman=false && npm test --prefix admin -- --watchAll=false --runInBand --watchman=false"
   },
   "devDependencies": {
     "concurrently": "^8.2.0"

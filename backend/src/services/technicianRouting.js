@@ -40,7 +40,7 @@ function straightLineDistanceKm(from, to) {
   return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 
-function rankTechnicians(job, history, technicians) {
+function rankTechnicians(job, history, technicians, { includeAll = false } = {}) {
   const counts = new Map();
   const totals = new Map();
   const finished = new Map();
@@ -51,12 +51,12 @@ function rankTechnicians(job, history, technicians) {
     if (!matchesWorkType(job, past)) continue;
     counts.set(id, (counts.get(id) || 0) + 1);
   }
-  return technicians.filter(t => isRoutableAccount(t) && counts.has(String(t._id)))
+  return technicians.filter(t => includeAll || (isRoutableAccount(t) && counts.has(String(t._id))))
     .map(t => {
       const id = String(t._id);
       const completedJobCount = totals.get(id) || 0;
       const { addresses, ...profile } = t;
-      return { ...profile, matchingJobCount: counts.get(id), completedJobCount,
+      return { ...profile, matchingJobCount: counts.get(id) || 0, completedJobCount,
         providerSuccessScore: finished.get(id) ? completedJobCount / finished.get(id) * 100 : null,
         distanceKm: straightLineDistanceKm(job.coordinates, t.serviceAreaCoordinates) };
     })

@@ -347,9 +347,13 @@ exports.verifyPayment = async (req, res, next) => {
                 });
             }
 
+            if (paymentIntent.status === 'requires_payment_method' && paymentIntent.last_payment_error) {
+                await require('../services/adminAlerts').alert({ key: `payment_failed:${paymentAttempt._id}:${paymentIntent.last_payment_error.charge || 'attempt'}`, type: 'payment_failed', title: 'Payment failed', message: 'The payment provider reported a failed customer payment. Review the payment attempt.', resource: 'bookings', data: { paymentAttemptId: String(paymentAttempt._id) } });
+            }
             paymentId = paymentIntent.latest_charge || paymentIntent.id;
             const expectedAmount = Math.round(paymentAttempt.totalAmount * 100);
             if (
+                paymentIntent.currency?.toUpperCase() !== paymentAttempt.paymentDetails.currency?.toUpperCase() ||
                 paymentIntent.status !== 'succeeded' ||
                 paymentIntent.amount !== expectedAmount ||
                 paymentIntent.amount_received !== expectedAmount
@@ -396,6 +400,7 @@ exports.verifyPayment = async (req, res, next) => {
         const populatedBooking = await Booking.findById(booking._id)
             .populate('user')
             .populate('services.service');
+        await require('../services/adminAlerts').bookingAlert(booking, 'booking_created', 'A customer booking is ready for review and assignment.');
         sendBookingConfirmed(populatedBooking).catch(err =>
             console.error('Booking confirmed email failed:', err.message)
         );
@@ -541,26 +546,10 @@ exports.cancelBooking = async (req, res, next) => {
             });
         }
 
-        // Cancellation note entered by admin
-        const { statusNote } = req.body;
+        const { statusNote } = req.body || {};
+        const cancelledBooking = await require('../services/cancelCustomerBooking').cancelCustomerBooking(booking, statusNote);
 
-        // Cancel booking
-        booking.status = 'Cancelled';
-        await booking.save();
-
-        // Update Job status and status note
-        if (booking.job) {
-            await Job.findByIdAndUpdate(
-                booking.job,
-                {
-                    $set: {
-                        status: 'Cancelled',
-                        statusNote: statusNote || 'Booking cancelled'
-                    }
-                },
-                { returnDocument: 'after' }
-            );
-        }
+        await require('../services/adminAlerts').bookingAlert(cancelledBooking, 'booking_cancelled', `A customer cancelled a booking. Reason: ${String(statusNote || 'Not provided').slice(0, 300)}`);
 
         // Send cancellation email with invoice summary
         const populatedBooking = await Booking.findById(booking._id)
@@ -577,7 +566,7 @@ exports.cancelBooking = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: 'Booking cancelled successfully',
-            data: { booking }
+            data: { booking: cancelledBooking }
         });
 
     } catch (err) {

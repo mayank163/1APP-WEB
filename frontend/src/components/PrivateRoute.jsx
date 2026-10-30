@@ -3,8 +3,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import LoadingSpinner from './LoadingSpinner';
 
-const PrivateRoute = ({ children }) => {
-    const { isAuthenticated, loading } = useContext(AuthContext);
+const PrivateRoute = ({ children, roles }) => {
+    const { isAuthenticated, loading, user } = useContext(AuthContext);
     const location = useLocation();
 
     if (loading) {
@@ -16,6 +16,9 @@ const PrivateRoute = ({ children }) => {
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
+    if (roles && !roles.includes(user?.role)) {
+        return <div className="container py-5" role="alert"><h1>Access denied</h1><p>Your account cannot access this page.</p></div>;
+    }
     return children;
 };
 

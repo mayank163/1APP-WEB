@@ -1,5 +1,6 @@
 import AdminBreadcrumb from '../components/AdminBreadcrumb';
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   FiArrowLeft,
   FiBriefcase,
@@ -139,6 +140,17 @@ function Field({ label, children }) {
 }
 
 export default function BookingManagement() {
+  const [searchParams] = useSearchParams();
+  const focusedBooking = searchParams.get('bookingId');
+  useEffect(() => {
+    if (!focusedBooking || !/^[a-f0-9]{24}$/i.test(focusedBooking)) return undefined;
+    let active = true;
+    adminApi.getBookings({ search: focusedBooking, limit: 1 }).then(response => {
+      const booking = response.data?.bookings?.find(item => item._id === focusedBooking);
+      if (active && booking) setSelected(booking);
+    }).catch(() => { if (active) toast.error('Could not open the booking.'); });
+    return () => { active = false; };
+  }, [focusedBooking]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');

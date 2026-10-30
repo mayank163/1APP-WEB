@@ -3,9 +3,9 @@ self.addEventListener('notificationclick', event => {
   event.stopImmediatePropagation();
   event.notification.close();
   const notificationData = event.notification.data || {};
-  const { jobId, withdrawalId } = notificationData.FCM_MSG?.data || notificationData;
-  const path = withdrawalId ? `/technician-payouts?withdrawalId=${encodeURIComponent(withdrawalId)}` : jobId ? `/technician-jobs?jobId=${encodeURIComponent(jobId)}` : '/';
-  const url = new URL(path, self.location.origin).href;
+  const { jobId, withdrawalId, bookingId, ticketId, technicianId, type } = notificationData.FCM_MSG?.data || notificationData;
+  const path = withdrawalId ? `/technician-payouts?withdrawalId=${encodeURIComponent(withdrawalId)}` : jobId ? `/technician-jobs?jobId=${encodeURIComponent(jobId)}` : ticketId ? `/support?ticket=${encodeURIComponent(ticketId)}` : technicianId ? `/technician-verification?technician=${encodeURIComponent(technicianId)}` : bookingId ? `/bookings?bookingId=${encodeURIComponent(bookingId)}` : type === 'payment_failed' ? '/bookings' : '/';
+  const url = new URL(`/#${path}`, self.location.origin).href;
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

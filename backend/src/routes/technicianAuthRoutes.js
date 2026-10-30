@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { authIpLimiter, authAccountLimiter } = require('../middleware/authRateLimit');
 const technicianAuthController = require('../controllers/technicianAuthController');
 const onboarding = require('../controllers/technicianOnboardingController');
 const { protect } = require('../middleware/auth');
@@ -23,7 +24,7 @@ router.post('/activation/complete', technicianAuthController.activateTechnician)
 router.post('/send-otp',        technicianAuthController.sendOTP);
 router.post('/verify-otp',      technicianAuthController.verifyOTP);
 router.post('/complete-signup', technicianAuthController.completeSignup);
-router.post('/login',           technicianAuthController.login);
+router.post('/login', authIpLimiter, authAccountLimiter, technicianAuthController.login);
 router.post('/refresh-token',   technicianAuthController.refreshToken);
 
 // ── Post-signup profile steps ─────────────────────────────────────────────────

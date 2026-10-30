@@ -124,6 +124,7 @@
 
 .route-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 24px;
 }
 

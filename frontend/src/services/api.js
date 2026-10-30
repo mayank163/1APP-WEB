@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const API_BASE_URL = process.env.REACT_APP_IMAGE_URL;
+export const API_BASE_URL = (process.env.REACT_APP_IMAGE_URL || '').replace(/\/$/, '');
 
 /**
  * Resolves a service image URL.

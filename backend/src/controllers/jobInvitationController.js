@@ -34,10 +34,10 @@ const notify = async (requestId, technicianId, job) => {
 const { rankTechnicians, ROUTABLE_ACCOUNT_STATUSES, isRoutableAccount } = require('../services/technicianRouting');
 const { COMPLETED_STATUSES } = require('../services/technicianWorkSummary');
 
-const routingCandidates = async (job, session = null) => {
+const routingCandidates = async (job, session = null, includeAll = false) => {
   const queries = [
     Job.find({ status: { $in: [...COMPLETED_STATUSES, 'cancelled'] }, 'assignedTechnician._id': { $ne: null } }).select('status workType additionalWorkType category assignedTechnician._id').session(session).lean(),
-    User.find({ role: 'technician', accountStatus: { $in: ROUTABLE_ACCOUNT_STATUSES } }).select('technicianType workAreas name phone email primaryService accountStatus technicianId profileImage technicianProfile.photoUrl serviceArea serviceAreaCoordinates isOnline lastActiveAt rating ratingCount').session(session).lean(),
+    User.find({ role: 'technician', ...(!includeAll && { accountStatus: { $in: ROUTABLE_ACCOUNT_STATUSES } }) }).select('technicianType workAreas name phone email primaryService accountStatus technicianId profileImage technicianProfile.photoUrl serviceArea serviceAreaCoordinates isOnline lastActiveAt rating ratingCount').session(session).lean(),
     Request.find({ job: job._id, initiatedBy: 'admin' }).select('technician status').session(session).lean(),
   ];
   // MongoDB transactions require sequential operations on their session.
@@ -45,7 +45,7 @@ const routingCandidates = async (job, session = null) => {
   if (session) { for (const query of queries) results.push(await query); }
   else results.push(...await Promise.all(queries));
   const [history, technicians, requests] = results;
-  return rankTechnicians(job, history, technicians).map(t => ({ ...t,
+  return rankTechnicians(job, history, technicians, { includeAll }).map(t => ({ ...t,
     isOnline: isPresenceOnline(t),
     lastActiveAt: t.lastActiveAt || null,
     photoUrl: t.technicianProfile?.photoUrl || t.profileImage?.url || '',
@@ -59,7 +59,7 @@ exports.getRoutingCandidates = async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.jobId)) throw error('Invalid job ID.', 400);
     const job = await Job.findById(req.params.jobId).lean();
     if (!job) throw error('Job not found.', 404);
-    const technicians = await routingCandidates(job);
+    const technicians = await routingCandidates(job, null, req.query.scope === 'all');
     res.json({ success: true, data: { technicians } });
   } catch (err) { next(err); }
 };
@@ -79,9 +79,9 @@ exports.sendInvitation = async (req, res, next) => {
       if (!job) throw error('Job not found.', 404);
       const isReplacementInvitation = job.status === 'assigned' && job.assignedTechnician?._id && job.assignedRequest;
       if (!openJob(job) && !isReplacementInvitation) throw error('Only open jobs or jobs with an active assignment can receive invitations.');
-      const candidates = await routingCandidates(job, session);
-      const eligible = new Set(candidates.filter(t => !t.isCurrentTechnician && !t.alreadyInvited).map(t => String(t._id)));
-      if (technicianIds.some(id => !eligible.has(id))) throw error('Some selected technicians are unavailable, already invited, or have no matching completed work. Reload the list and try again.');
+      const candidates = await routingCandidates(job, session, true);
+      const eligible = new Set(candidates.filter(t => isRoutableAccount(t) && !t.isCurrentTechnician && !t.alreadyInvited).map(t => String(t._id)));
+      if (technicianIds.some(id => !eligible.has(id))) throw error('Some selected technicians are inactive, currently assigned, or already invited. Reload the list and try again.');
       const availability = openJob(job)
         ? { _id: jobId, status: 'open', 'assignedTechnician._id': null, assignedRequest: null }
         : { _id: jobId, status: 'assigned', 'assignedTechnician._id': job.assignedTechnician._id, assignedRequest: job.assignedRequest };

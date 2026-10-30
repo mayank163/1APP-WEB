@@ -1,11 +1,13 @@
 const express = require('express');
 const router = express.Router();
+const { authIpLimiter, authAccountLimiter } = require('../middleware/authRateLimit');
 const authController = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 const { validateRegister, validateVerifyRegister, validateLogin } = require('../middleware/validation');
 const upload = require('../middleware/upload');
 
 // Public routes
+router.use(['/apple/challenge', '/apple', '/start-register', '/verify-register', '/register', '/login', '/google', '/google-signup', '/forgot-password', '/resend-otp', '/reset-password', '/refresh-token', '/send-otp', '/verify-otp'], authIpLimiter, authAccountLimiter);
 router.post('/apple/challenge', authController.appleChallenge);
 router.post('/apple', authController.appleLogin);
 router.post('/start-register', validateRegister, authController.startRegister);

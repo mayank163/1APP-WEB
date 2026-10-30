@@ -40,9 +40,9 @@ const validateLogin = [
 ];
 
 const validateBooking = [
-    body('services').isArray({ min: 1 }).withMessage('At least one service must be selected'),
-    body('services.*.service').notEmpty().withMessage('Service ID is required'),
-    body('services.*.quantity').isInt({ min: 1 }).withMessage('Quantity must be at least 1'),
+    body('services').isArray({ min: 1, max: 100 }).withMessage('Select between 1 and 100 services'),
+    body('services.*.service').isMongoId().withMessage('A valid service ID is required'),
+    body('services.*.quantity').isInt({ min: 1, max: 100 }).withMessage('Quantity must be between 1 and 100').toInt(),
     body('address').custom((address) => {
         const addressLine = typeof address === 'string' ? address : address?.addressLine;
         if (typeof addressLine !== 'string' || !addressLine.trim()) {

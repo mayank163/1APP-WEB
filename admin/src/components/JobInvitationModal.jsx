@@ -41,9 +41,9 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
   const toggle = (id) => setSelectedIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
   useEffect(() => {
     let active = true; setLoading(true); setError(''); setSelectedIds([]); setTechnicians([]); setRequests([]);
-    Promise.all([adminApi.getJobRoutingCandidates(job._id), adminApi.getTechnicianRequests()]).then(([people, response]) => {
+    Promise.all([adminApi.getJobRoutingCandidates(job._id, { scope: 'all' }), adminApi.getTechnicianRequests()]).then(([people, response]) => {
       if (!active) return;
-      setTechnicians((people.data?.technicians || []).filter(t => ['active', 'online', 'offline'].includes(t.accountStatus)));
+      setTechnicians(people.data?.technicians || []);
       setRequests((response.data?.requests || []).filter(r => String(r.job?._id || r.job) === job._id && r.initiatedBy === 'admin'));
     }).catch(err => { if (active) setError(err.response?.data?.message || 'Could not load technicians.'); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -56,8 +56,8 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
       setNow(Date.now());
     };
     const refresh = () => {
-      adminApi.getJobRoutingCandidates(job._id).then(response => {
-        if (active) setTechnicians((response.data?.technicians || []).filter(t => ['active', 'online', 'offline'].includes(t.accountStatus)));
+      adminApi.getJobRoutingCandidates(job._id, { scope: 'all' }).then(response => {
+        if (active) setTechnicians(response.data?.technicians || []);
       }).catch(() => {});
     };
     socket.on('technician:presence', onPresence);
@@ -78,8 +78,12 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
     } catch (err) { setError(err.response?.data?.message || 'Could not send the invitation.'); }
     finally { setSaving(false); }
   };
+  const isAvailable = t => ['active', 'online', 'offline'].includes(t.accountStatus) && t.matchingJobCount > 0;
+  const isSelectable = t => ['active', 'online', 'offline'].includes(t.accountStatus) && !t.alreadyInvited && !t.isCurrentTechnician;
+  const availableTechnicians = technicians.filter(isAvailable);
   const services = [...new Set(technicians.map(t => t.primaryService).filter(Boolean))];
   const matches = sortTechnicians(technicians, sort).filter(t =>
+    (tab !== 'available' || isAvailable(t)) &&
     (tab !== 'selected' || selectedIds.includes(t._id)) &&
     [t.name, t.phone, t.primaryService, t.serviceArea].join(' ').toLowerCase().includes(search.trim().toLowerCase()) &&
     (!service || t.primaryService === service) &&
@@ -87,7 +91,7 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
     (!rating || (t.ratingCount > 0 && t.rating != null && t.rating >= Number(rating))) &&
     (!onlineOnly || presenceOnline(t, now)));
   const bulkAction = action => {
-    if (action === 'all') setSelectedIds(ids => [...new Set([...ids, ...matches.filter(t => !t.alreadyInvited && !t.isCurrentTechnician).map(t => t._id)])]);
+    if (action === 'all') setSelectedIds(ids => [...new Set([...ids, ...matches.filter(isSelectable).map(t => t._id)])]);
     if (action === 'clear') setSelectedIds([]);
   };
   return <Modal show centered size="xl" dialogClassName="route-technician-dialog" onHide={() => !saving && onClose()} backdrop={saving ? 'static' : true} aria-labelledby="job-invitation-title">
@@ -103,11 +107,13 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
       {error && <div role="alert" className="alert alert-danger">{error} <button type="button" className="btn btn-link btn-sm" disabled={saving} onClick={() => setRetry(n => n + 1)}>Reload list</button></div>}
       <div className="route-tabs-bar">
         <div className="route-tabs" role="tablist" aria-label="Technician lists">
-          <button type="button" role="tab" aria-selected={tab === 'available'} className={tab === 'available' ? 'active' : ''} onClick={() => setTab('available')}>Available Technicians <span>{technicians.length}</span></button>
+          <button type="button" role="tab" aria-selected={tab === 'available'} className={tab === 'available' ? 'active' : ''} onClick={() => setTab('available')}>Available Technicians <span>{availableTechnicians.length}</span></button>
           <button type="button" role="tab" aria-selected={tab === 'selected'} className={tab === 'selected' ? 'active' : ''} onClick={() => setTab('selected')}>Selected Technicians <span>{selectedIds.length}</span></button>
+          <button type="button" role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>All Technicians <span>{technicians.length}</span></button>
         </div>
         <label className="route-rank">Ranked by: <select aria-label="Sort technicians" value={sort} onChange={e => setSort(e.target.value)} disabled={saving}>{TECHNICIAN_SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
       </div>
+      {tab === 'all' && <p className="route-notice">All technician accounts are shown. Select any active technician, including technicians without completed matching work.</p>}
       <fieldset disabled={saving} className="route-filters">
         <label className="route-search"><FiSearch /><input aria-label="Search technicians" placeholder="Search by name, phone or service…" value={search} onChange={e => setSearch(e.target.value)} /></label>
         <select aria-label="Filter by service" value={service} onChange={e => setService(e.target.value)}><option value="">All Services</option>{services.map(value => <option key={value}>{value}</option>)}</select>
@@ -117,9 +123,9 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
       </fieldset>
       {moreFilters && <div className="route-extra-filters"><label><input type="checkbox" checked={onlineOnly} disabled={saving} onChange={e => setOnlineOnly(e.target.checked)} /> Online technicians only</label><button type="button" disabled={saving} onClick={() => { setService(''); setRadius(''); setRating(''); setOnlineOnly(false); setSearch(''); }}>Reset filters</button><small>Distance uses saved addresses. Success score is completed ÷ (completed + cancelled assigned jobs).</small></div>}
       <div className="route-bulk"><span>{matches.length} technician{matches.length === 1 ? '' : 's'}</span><select aria-label="Bulk actions" value="" disabled={saving || loading} onChange={e => bulkAction(e.target.value)}><option value="">Bulk Actions</option><option value="all">Select all results</option><option value="clear">Clear selection</option></select></div>
-      {loading ? <p role="status" className="route-empty">Loading matching technicians…</p> : <div className="route-technician-list">
+      {loading ? <p role="status" className="route-empty">Loading technicians…</p> : <div className="route-technician-list">
         {matches.map(t => {
-          const unavailable = t.alreadyInvited || t.isCurrentTechnician;
+          const unavailable = !isSelectable(t);
           const selected = selectedIds.includes(t._id);
           return <article className={`route-tech-card${selected ? ' is-selected' : ''}`} key={t._id} aria-label={t.name}>
             <div className="route-tech-person"><input type="checkbox" checked={selected} disabled={unavailable || saving} onChange={() => toggle(t._id)} aria-label={`Select ${t.name}`} /><TechnicianAvatar name={t.name} photoUrl={t.photoUrl} /><div className="route-tech-identity"><div className="route-tech-heading"><h3>{t.name}</h3><span className="route-tech-id">ID-{t.technicianId || String(t._id).slice(-6).toUpperCase()}</span></div><div className="route-tech-presence"><span className={`route-presence-badge ${presenceOnline(t, now) ? 'is-online' : 'is-offline'}`}><span aria-hidden="true">●</span> {presenceOnline(t, now) ? 'Online' : 'Offline'}</span><small title={t.lastActiveAt ? new Date(t.lastActiveAt).toLocaleString() : undefined}>{lastActiveText(t, now)}</small></div></div></div>
@@ -128,7 +134,7 @@ export default function JobInvitationModal({ job, onClose, onSent }) {
               <span><FiMapPin /> {t.distanceKm != null ? formatMiles(t.distanceKm) : 'Distance unavailable'}</span>
               <span className="route-metric-chip"><FiBriefcase /> Completed {t.completedJobCount} jobs</span>
               <span className="route-metric-chip" title={`${workLabel}: ${t.matchingJobCount} matching jobs`}><FiBriefcase /> <span className="route-work-name">{workLabel}</span></span>
-            </div>{unavailable && <div className="route-tech-row-actions"><small>{t.isCurrentTechnician ? 'Currently assigned' : 'Request already sent'}</small></div>}</div>
+            </div>{unavailable && <div className="route-tech-row-actions"><small>{t.isCurrentTechnician ? 'Currently assigned' : t.alreadyInvited ? 'Request already sent' : `Account: ${t.accountStatus || 'unavailable'}`}</small></div>}</div>
           </article>;
         })}
         {!matches.length && <p className="route-empty">{tab === 'selected' ? 'No selected technicians match these filters.' : 'No technicians match these filters.'}</p>}

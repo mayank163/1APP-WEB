@@ -44,6 +44,8 @@ const notificationSchema = new mongoose.Schema(
             default: {},
         },
 
+        eventKey: { type: String },
+
         isRead: {
             type: Boolean,
             default: false,
@@ -53,6 +55,8 @@ const notificationSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+notificationSchema.index({ recipient: 1, recipientModel: 1, eventKey: 1 }, { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } });
 
 module.exports = mongoose.model(
     'Notification',

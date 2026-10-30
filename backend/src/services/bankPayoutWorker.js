@@ -86,19 +86,11 @@ async function processOne() {
   }
   return true;
 }
-let running = false;
 function start() {
   if (provider.mode() === 'manual') return;
   provider.assertConfigured();
-  const tick = async () => {
-    if (running) return;
-    running = true;
-    try { for (let i=0;i<10;i++) if (!await processOne()) break; }
-    catch { console.error('Sandbox bank payout worker could not reconcile. Check database and provider configuration.'); }
-    finally { running = false; }
-  };
-  tick();
-  const timer = setInterval(tick,10000); timer.unref();
-  return timer;
+  return require('./periodicTask').startPeriodicTask('bank-payout', async () => {
+    for (let i = 0; i < 10; i++) if (!await processOne()) break;
+  }, 10000);
 }
 module.exports = { prepareApproval,processOne,settle,start };

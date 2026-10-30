@@ -55,6 +55,7 @@ exports.createReview = async (req, res, next) => {
             booking: bookingId,
         });
 
+        const previouslyLow = existing && existing.rating < 3;
         let savedReview;
         if (existing) {
             existing.rating = rating;
@@ -70,6 +71,7 @@ exports.createReview = async (req, res, next) => {
             });
         }
 
+        if (Number(rating) < 3 && !previouslyLow) await require('../services/adminAlerts').bookingAlert(booking, 'low_rating', `A customer rated a service ${rating}/5. Review the booking.`, `:service:${serviceId}`);
         await savedReview.populate('user', 'name');
 
         res.status(existing ? 200 : 201).json({
@@ -255,6 +257,7 @@ exports.submitTechnicianReview = async (req, res, next) => {
         if (!technician?._id) {
             return res.status(400).json({ success: false, message: 'No technician is assigned to this booking' });
         }
+        const previouslyLow = booking.technicianReview?.rating < 3;
         booking.technicianReview = {
             rating, review: review.trim(), technician: technician._id, technicianName: technician.name,
             technicianPhone: technician.phone,
@@ -262,6 +265,7 @@ exports.submitTechnicianReview = async (req, res, next) => {
         };
         await booking.save();
         await syncCustomerRatingToProfile(booking);
+        if (rating < 3 && !previouslyLow) await require('../services/adminAlerts').bookingAlert(booking, 'low_rating', `A customer rated their technician ${rating}/5. Review the booking.`, ':technician');
         res.status(200).json({ success: true, message: 'Technician review saved successfully', data: { technicianReview: booking.technicianReview } });
     } catch (err) {
         next(err);

@@ -26,6 +26,9 @@ const sendNotification = async ({
     title,
     message,
     data = {},
+    eventKey,
+    privateAdminDelivery = false,
+    push = true,
 }) => {
     let tokens = [];
     try {
@@ -44,7 +47,8 @@ const sendNotification = async ({
 
         const recipientModel = recipients[0].constructor?.modelName || recipients[0].modelName || 'User';
         const senderModel = sender?.constructor?.modelName || null;
-        const saved = await Notification.insertMany(recipients.map(user => ({
+        let saved;
+        const documents = recipients.map(user => ({
             recipient: user._id,
             recipientModel: user.constructor?.modelName || recipientModel,
             sender,
@@ -53,7 +57,26 @@ const sendNotification = async ({
             title,
             message,
             data,
-        })));
+            ...(eventKey ? { eventKey } : {}),
+        }));
+        if (eventKey) {
+            saved = [];
+            const freshRecipients = [];
+            for (let index = 0; index < documents.length; index++) {
+                const document = documents[index];
+                try {
+                    const result = await Notification.updateOne({ recipient: document.recipient, recipientModel: document.recipientModel, eventKey }, { $setOnInsert: document }, { upsert: true });
+                    if (result.upsertedCount) {
+                        saved.push(await Notification.findById(result.upsertedId));
+                        freshRecipients.push(recipients[index]);
+                    }
+                } catch (error) { if (error.code !== 11000) throw error; }
+            }
+            recipients = freshRecipients;
+            if (!saved.length) return;
+        } else {
+            saved = await Notification.insertMany(documents);
+        }
         console.log(`[Firebase] notification persisted type="${type}" bookingId="${data.bookingId || 'n/a'}" count=${saved.length}`);
 
         try {
@@ -62,7 +85,7 @@ const sendNotification = async ({
             recipients.forEach((user, index) => {
                 const model = user.constructor?.modelName || recipientModel;
                 const room = model === 'Admin'
-                    ? 'admin'
+                    ? (privateAdminDelivery ? `admin:${user._id}` : 'admin')
                     : user.role === 'technician'
                         ? `technician:${user._id}`
                         : `user:${user._id}`;
@@ -86,6 +109,7 @@ const sendNotification = async ({
          * 2. Get FCM tokens
          */
 
+        if (!push) return;
         const RecipientModel = recipientModel === 'Admin' ? Admin : User;
         const tokenRecords = await RecipientModel.find({
             _id: { $in: recipients.map(user => user._id) },
