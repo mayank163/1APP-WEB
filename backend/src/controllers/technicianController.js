@@ -1683,7 +1683,7 @@ const respondToRequestCounter = async (req, res, next) => {
       } catch (socketError) {
         console.warn('[Socket] fixed charge submission failed:', socketError.message);
       }
-      request.conversation.push({ sender: 'technician', type: 'fixed_charge', fixedCharge: amount, counterOffer: amount, counterOfferFrom: 'technician', message: cleanNote || `Technician counter-offer: ₹${amount}`, createdAt: now });
+      request.conversation.push({ sender: 'technician', type: 'fixed_charge', fixedCharge: amount, counterOffer: amount, counterOfferFrom: 'technician', message: cleanNote || `Technician counter-offer: $${amount}`, createdAt: now });
     } else if (action === 'reject') {
       request.status = 'rejected';
       request.adminApproved = false;

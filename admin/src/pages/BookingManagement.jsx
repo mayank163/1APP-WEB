@@ -51,7 +51,7 @@ const serviceName = (booking) =>
   booking.services
     ?.map((item) => item.service?.name || item.variantName || 'Service')
     .join(', ') || 'Service booking';
-const money = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+const money = (value) => `$${Number(value || 0).toLocaleString('en-IN')}`;
 const date = (value) =>
   value && !Number.isNaN(new Date(value).getTime())
     ? new Date(value).toLocaleDateString('en-IN', {

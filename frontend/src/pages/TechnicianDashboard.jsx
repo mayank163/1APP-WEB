@@ -690,7 +690,7 @@ const TechnicianDashboard = () => {
                       {job.technicianRating?.score && <div className="ui-techniciandashboard-237" >★ Work order rating: {job.technicianRating.score}/5</div>}
                     </div>
                     <div className="ui-techniciandashboard-238" >
-                      <div className="ui-techniciandashboard-239" >₹{job.budget}</div>
+                      <div className="ui-techniciandashboard-239" >${job.budget}</div>
                       {job.estimatedTime && <div className="ui-techniciandashboard-240" >⏱ {job.estimatedTime}</div>}
                     </div>
                   </div>

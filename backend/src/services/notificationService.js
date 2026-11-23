@@ -38,9 +38,6 @@ const sendNotification = async ({
             return;
         }
 
-        const recipientIds = recipients.map(user => String(user._id)).join(',');
-        console.log(`[Firebase] trigger type="${type}" bookingId="${data.bookingId || 'n/a'}" title="${title}" recipients="${recipientIds}"`);
-
         /*
          * 1. Save notification in MongoDB
          */

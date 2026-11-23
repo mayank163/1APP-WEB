@@ -122,16 +122,16 @@ const pushChargeStatusUpdate = async (requestId, actor, now) => {
     let statusLabel;
     switch (c.status) {
       case 'accepted':
-        statusLabel = `Accepted by ${lastActionBy || 'admin'} at ₹${c.agreedAmount}`;
+        statusLabel = `Accepted by ${lastActionBy || 'admin'} at $${c.agreedAmount}`;
         break;
       case 'rejected':
         statusLabel = `Rejected by ${lastActionBy || 'admin'}`;
         break;
       case 'countered':
         if (c.pendingWith === 'technician')
-          statusLabel = `Counter-offer by admin: ₹${c.adminCounterAmount} — awaiting technician response`;
+          statusLabel = `Counter-offer by admin: $${c.adminCounterAmount} — awaiting technician response`;
         else
-          statusLabel = `Counter-offer by technician: ₹${c.technicianCounterAmount} — awaiting admin response`;
+          statusLabel = `Counter-offer by technician: $${c.technicianCounterAmount} — awaiting admin response`;
         break;
       default:
         statusLabel = 'Pending admin review';
@@ -165,7 +165,7 @@ const pushChargeStatusUpdate = async (requestId, actor, now) => {
 
   // Build a human-readable summary text using the per-charge statusLabel
   const lines = chargeSnapshots.map(
-    (c) => `• ${c.label} (₹${c.requestedAmount}): ${c.statusLabel}`
+    (c) => `• ${c.label} ($${c.requestedAmount}): ${c.statusLabel}`
   );
   const message = `Charges update (triggered by ${actor}):\n${lines.join('\n')}`;
 
@@ -477,7 +477,7 @@ exports.respondToCounter = async (req, res, next) => {
         const finalEntry = {
           sender:                 'system',
           type:                   'final_amount',
-          message:                `All charges agreed. Final job amount: ₹${finalAmountData.total} (Fixed: ₹${finalAmountData.fixedCharge} + Additional: ₹${finalAmountData.additionalTotal}).`,
+          message:                `All charges agreed. Final job amount: $${finalAmountData.total} (Fixed: $${finalAmountData.fixedCharge} + Additional: $${finalAmountData.additionalTotal}).`,
           fixedJobCharge:         finalAmountData.fixedCharge,
           additionalChargesTotal: finalAmountData.additionalTotal,
           finalAmount:            finalAmountData.total,
@@ -910,7 +910,7 @@ exports.reviewCharge = async (req, res, next) => {
         const finalEntry = {
           sender:                 'system',
           type:                   'final_amount',
-          message:                `All charges agreed. Final job amount: ₹${finalAmountData.total} (Fixed: ₹${finalAmountData.fixedCharge} + Additional: ₹${finalAmountData.additionalTotal}).`,
+          message:                `All charges agreed. Final job amount: $${finalAmountData.total} (Fixed: $${finalAmountData.fixedCharge} + Additional: $${finalAmountData.additionalTotal}).`,
           fixedJobCharge:         finalAmountData.fixedCharge,
           additionalChargesTotal: finalAmountData.additionalTotal,
           finalAmount:            finalAmountData.total,
@@ -1043,7 +1043,7 @@ exports.generateInvoice = async (req, res, next) => {
     request.conversation.push({
       sender:                 'system',
       type:                   'invoice_generated',
-      message:                `Invoice ${invoice.invoiceNumber} generated. Total: ₹${totalAmount} (Fixed: ₹${fixedCharge} + Additional: ₹${subtotalAdditional}).`,
+      message:                `Invoice ${invoice.invoiceNumber} generated. Total: $${totalAmount} (Fixed: $${fixedCharge} + Additional: $${subtotalAdditional}).`,
       fixedJobCharge:         fixedCharge,
       additionalChargesTotal: subtotalAdditional,
       finalAmount:            totalAmount,
@@ -1060,7 +1060,7 @@ exports.generateInvoice = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: `Invoice ${invoice.invoiceNumber} generated — total ₹${totalAmount}`,
+      message: `Invoice ${invoice.invoiceNumber} generated — total $${totalAmount}`,
       data: { invoice },
     });
   } catch (err) {

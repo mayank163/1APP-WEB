@@ -7,7 +7,7 @@ import '../styles/CustomerDetails.css';
 
 const date = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 const time = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '';
-const money = value => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+const money = value => `$${Number(value || 0).toLocaleString('en-IN')}`;
 const id = item => item?.bookingId || item?.customerId || item?._id || '—';
 const service = booking => booking?.services?.map(s => s.service?.name || s.variantName || 'Service').join(', ') || 'Service booking';
 const addressText = address => [address.addressLine, address.city, address.state, address.zipcode].filter(Boolean).join(', ');

@@ -35,7 +35,7 @@ const date = (value) =>
       })
     : '—';
 
-const money = (value) => `₹ ${Number(value || 0).toLocaleString('en-IN')}`;
+const money = (value) => `$ ${Number(value || 0).toLocaleString('en-IN')}`;
 const blocked = (user) => ['inactive', 'blocked', 'suspended'].includes(user.accountStatus);
 const customerId = (user) => user.customerId || user._id;
 const plans = (user) => user.planPurchases || [];

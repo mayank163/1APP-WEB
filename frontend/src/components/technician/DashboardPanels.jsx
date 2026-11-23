@@ -114,7 +114,7 @@ const RequestJobModal = ({ job, onClose, onSuccess }) => {
         </div>
 
         <div className="ui-techniciandashboard-8" >
-          Job budget: <strong className="ui-techniciandashboard-9" >₹{job.budget}</strong> &nbsp;·&nbsp; {job.location}
+          Job budget: <strong className="ui-techniciandashboard-9" >${job.budget}</strong> &nbsp;·&nbsp; {job.location}
         </div>
 
         <label className="ui-techniciandashboard-10" >
@@ -129,7 +129,7 @@ const RequestJobModal = ({ job, onClose, onSuccess }) => {
           Your Proposed Fixed Price (optional — leave blank to accept job budget)
         </label>
         <div className="ui-techniciandashboard-13" >
-          <span className="ui-techniciandashboard-14" >₹</span>
+          <span className="ui-techniciandashboard-14" >$</span>
           <input className="ui-techniciandashboard-15" type="number" min="0" value={fixedPrice} onChange={(e) => setFixed(e.target.value)}
             placeholder={`${job.budget} (job budget)`}
              />
@@ -148,7 +148,7 @@ const RequestJobModal = ({ job, onClose, onSuccess }) => {
                 {CHARGE_LABELS.map((l) => <option key={l}>{l}</option>)}
               </select>
               <div className="ui-techniciandashboard-22" >
-                <span className="ui-techniciandashboard-23" >₹</span>
+                <span className="ui-techniciandashboard-23" >$</span>
                 <input className="ui-techniciandashboard-24" type="number" min="1" value={c.amount} onChange={(e) => updateCharge(i, 'amount', e.target.value)}
                   placeholder="0.00"
                    />
@@ -237,7 +237,7 @@ const SubmitChargesModal = ({ requestId, onClose, onSuccess }) => {
                 {CHARGE_LABELS.map((l) => <option key={l}>{l}</option>)}
               </select>
               <div className="ui-techniciandashboard-39" >
-                <span className="ui-techniciandashboard-40" >₹</span>
+                <span className="ui-techniciandashboard-40" >$</span>
                 <input className="ui-techniciandashboard-41" type="number" min="1" value={c.amount} onChange={(e) => updateCharge(i, 'amount', e.target.value)}
                   placeholder="0.00"
                    />
@@ -324,7 +324,7 @@ const JobDetailModal = ({ jobId, onClose }) => {
                 <p className="ui-techniciandashboard-58" >{job.description}</p>
               )}
               <div className="ui-techniciandashboard-59" >
-                <span>💰 Budget: <strong className="ui-techniciandashboard-60" >₹{Number(job.budget || 0).toLocaleString()}</strong></span>
+                <span>💰 Budget: <strong className="ui-techniciandashboard-60" >${Number(job.budget || 0).toLocaleString()}</strong></span>
                 {job.estimatedTime && <span>⏱ Est. time: <strong>{job.estimatedTime}</strong></span>}
                 {job.serviceDate && <span>📅 Service: <strong>{fmtDT(job.serviceDate)}</strong></span>}
                 <span>Status: {reqStatusBadge(job.status)}</span>
@@ -442,7 +442,7 @@ const CounterOfferBubble = ({ msg, isMe }) => {
                           </span>
                         </span>
                       ) : (
-                        <span className="ui-techniciandashboard-101" >₹{Number(c.amount).toLocaleString()}</span>
+                        <span className="ui-techniciandashboard-101" >${Number(c.amount).toLocaleString()}</span>
                       )}
                     </div>
                   </div>
@@ -740,7 +740,7 @@ const ChargesInvoicePanel = ({ requestId, onUpdate, refreshKey = 0 }) => {
                       </div>
                       <div className="ui-techniciandashboard-150" >
                         <div className="ui-techniciandashboard-151" >
-                          <span className="ui-techniciandashboard-152" >₹</span>
+                          <span className="ui-techniciandashboard-152" >$</span>
                           <input className="ui-techniciandashboard-153"
                             type="number"
                             min="1"
@@ -839,17 +839,17 @@ const ChargesInvoicePanel = ({ requestId, onUpdate, refreshKey = 0 }) => {
             <div className="ui-techniciandashboard-176" >
               <div className="ui-techniciandashboard-177" >
                 <span>Fixed Charge</span>
-                <span>₹{Number(invoice.fixedJobCharge).toLocaleString()}</span>
+                <span>${Number(invoice.fixedJobCharge).toLocaleString()}</span>
               </div>
               {invoice.subtotalAdditional > 0 && (
                 <div className="ui-techniciandashboard-178" >
                   <span>Additional Charges</span>
-                  <span>₹{Number(invoice.subtotalAdditional).toLocaleString()}</span>
+                  <span>${Number(invoice.subtotalAdditional).toLocaleString()}</span>
                 </div>
               )}
               <div className="ui-techniciandashboard-179" >
                 <span>Total</span>
-                <span className="ui-techniciandashboard-180" >₹{Number(invoice.totalAmount).toLocaleString()}</span>
+                <span className="ui-techniciandashboard-180" >${Number(invoice.totalAmount).toLocaleString()}</span>
               </div>
             </div>
             {invoice.status === 'paid' && invoice.paidAt && (

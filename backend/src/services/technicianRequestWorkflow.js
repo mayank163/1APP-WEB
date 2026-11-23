@@ -46,7 +46,7 @@ const tryAssignApprovedRequest = async (requestId) => {
   request.agreedTotal = fixedCharge + additionalTotal;
   request.finalJobAmount = request.agreedTotal;
   request.paymentStatus = 'pending';
-  request.conversation.push({ sender: 'system', type: 'final_amount', message: `Request approved and job assigned. Final amount: ₹${request.agreedTotal}.`, fixedJobCharge: fixedCharge, additionalChargesTotal: additionalTotal, finalAmount: request.agreedTotal, createdAt: now });
+  request.conversation.push({ sender: 'system', type: 'final_amount', message: `Request approved and job assigned. Final amount: $${request.agreedTotal}.`, fixedJobCharge: fixedCharge, additionalChargesTotal: additionalTotal, finalAmount: request.agreedTotal, createdAt: now });
   await request.save();
   await TechnicianJob.findByIdAndUpdate(claimedJob._id, { finalPrice: request.agreedTotal });
   claimedJob.finalPrice = request.agreedTotal;

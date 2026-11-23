@@ -389,7 +389,7 @@ const updateTechnicianRequest = async (req, res, next) => {
       convEntry = {
         sender:           'admin',
         type:             'fixed_charge',
-        message:          cleanMessage || `Counter offer: ₹${offerAmount}`,
+        message:          cleanMessage || `Counter offer: $${offerAmount}`,
         fixedCharge:      offerAmount,
         counterOffer:     offerAmount,
         counterOfferFrom: 'admin',
@@ -480,7 +480,7 @@ const updateTechnicianRequest = async (req, res, next) => {
       request.conversation.push({
         sender:                 'system',
         type:                   'final_amount',
-        message:                `Request accepted. Final job amount: ₹${totalAmount} (Fixed: ₹${fixedCharge}${additionalTotal > 0 ? ` + Additional: ₹${additionalTotal}` : ''}).`,
+        message:                `Request accepted. Final job amount: $${totalAmount} (Fixed: $${fixedCharge}${additionalTotal > 0 ? ` + Additional: $${additionalTotal}` : ''}).`,
         fixedJobCharge:         fixedCharge,
         additionalChargesTotal: additionalTotal,
         finalAmount:            totalAmount,
@@ -786,7 +786,7 @@ const sendTechnicianRequestMessage = async (req, res, next) => {
       request.status           = 'counter-offer';
       request.counterOffer     = offerAmount;
       request.counterOfferFrom = 'admin';
-      request.adminMessage     = trimmedMessage || `Counter offer sent: ₹${offerAmount}`;
+      request.adminMessage     = trimmedMessage || `Counter offer sent: $${offerAmount}`;
     } else if (trimmedMessage) {
       request.adminMessage = trimmedMessage;
     }
@@ -796,7 +796,7 @@ const sendTechnicianRequestMessage = async (req, res, next) => {
       ? {
           sender:           'admin',
           type:             'fixed_charge',
-          message:          trimmedMessage || `Counter offer: ₹${offerAmount}`,
+          message:          trimmedMessage || `Counter offer: $${offerAmount}`,
           fixedCharge:      offerAmount,
           counterOffer:     offerAmount,
           counterOfferFrom: counterOfferFrom || 'admin',

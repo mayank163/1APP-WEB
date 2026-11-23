@@ -128,22 +128,24 @@ export default function Footer({ widgetOnly = false }) {
 
                     >
 
-                        <a className="ui-footer-10"
-                            href="#"
-                            onClick={(e) => e.preventDefault()}
-
-                        >
-                            <img className="ui-footer-11"
-                                src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg"
-                                alt="Download on the App Store"
-
-                            />
-                        </a>
+                        <a
+    className="ui-footer-10"
+    href="https://apps.apple.com/in/app/sos-on-demand-tech-services/id6824715517"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <img
+        className="ui-footer-11"
+        src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg"
+        alt="Download on the App Store"
+    />
+</a>
 
 
                         <a className="ui-footer-12"
-                            href="#"
-                            onClick={(e) => e.preventDefault()}
+                            href="https://play.google.com/store/apps/details?id=com.squadonsite.in"
+                            target="_blank"
+                            rel="noopener noreferrer"
 
                         >
                             <img className="ui-footer-13"
