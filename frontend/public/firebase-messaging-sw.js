@@ -3,8 +3,23 @@ self.addEventListener('notificationclick', event => {
   event.stopImmediatePropagation();
   event.notification.close();
   const notificationData = event.notification.data || {};
-  const { jobId, withdrawalId } = notificationData.FCM_MSG?.data || notificationData;
-  const path = withdrawalId ? `/technician?withdrawalId=${encodeURIComponent(withdrawalId)}` : jobId ? `/technician?jobId=${encodeURIComponent(jobId)}` : '/';
+  const { jobId, withdrawalId, redirectTo } = notificationData.FCM_MSG?.data || notificationData;
+  let path = null;
+  if (typeof redirectTo === 'string' && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+    try {
+      const destination = new URL(redirectTo, self.location.origin);
+      if (destination.origin === self.location.origin) {
+        path = `${destination.pathname}${destination.search}${destination.hash}`;
+      }
+    } catch {
+      // Invalid notification destinations are ignored.
+    }
+  }
+  path = path || (withdrawalId
+    ? `/technician?withdrawalId=${encodeURIComponent(withdrawalId)}`
+    : jobId
+      ? `/technician?jobId=${encodeURIComponent(jobId)}`
+      : '/');
   const url = new URL(path, self.location.origin).href;
 
   event.waitUntil((async () => {

@@ -232,7 +232,7 @@ export default function TechnicianOverview() {
     setPage(1);
   };
   const matchesTab = (t, key) => key === 'all' || (['suspended', 'inactive'].includes(key) ? t.accountStatus === key : verification(t) === key);
-  const counts = useMemo(() => Object.fromEntries(['all', 'approved', 'under_review', 'rejected', 'suspended', 'inactive'].map(key => [key, raw.filter(t => matchesTab(t, key)).length])), [raw]);
+  const counts = useMemo(() => Object.fromEntries(['all', 'approved', 'under_review', 'pending', 'rejected', 'suspended', 'inactive'].map(key => [key, raw.filter(t => matchesTab(t, key)).length])), [raw]);
   const locations = [...new Set(raw.flatMap(t => [t.serviceArea, ...(t.workAreas || [])]).filter(Boolean))].sort();
   const services = [...new Set([...trades, ...raw.map(t => t.primaryService)].filter(Boolean))].sort();
   const filtered = useMemo(() => {
@@ -263,7 +263,7 @@ export default function TechnicianOverview() {
   </>;
   if (profile) {
     const technician = raw.find(item => item._id === profile._id) || profile;
-    return <div className="to-page"><TechnicianProfile key={technician._id} technician={technician} jobs={jobs} canWrite={canWrite} onClose={() => setProfile(null)} onEdit={() => setModal({ type: 'edit', technician })} onAction={type => setModal({ type, technician })} onAdd={() => setModal({ type: 'add' })} onInvite={() => setModal({ type: 'invite', technician })} onNoteSaved={note => setRaw(previous => previous.map(item => item._id === technician._id ? { ...item, adminNote: note } : item))} />{dialogs}</div>;
+    return <div className="to-page"><TechnicianProfile key={technician._id} technician={technician} jobs={jobs} canWrite={canWrite} canViewBankDetails={can('technician_verification', 'read')} onClose={() => setProfile(null)} onEdit={() => setModal({ type: 'edit', technician })} onAction={type => setModal({ type, technician })} onAdd={() => setModal({ type: 'add' })} onInvite={() => setModal({ type: 'invite', technician })} onNoteSaved={note => setRaw(previous => previous.map(item => item._id === technician._id ? { ...item, adminNote: note } : item))} />{dialogs}</div>;
   }
   return <div className="to-page">
     <div className="to-page-header"><div><AdminBreadcrumb className="to-breadcrumb" section="Field Operations" items={[{ label: 'Technicians' }]} /><h1>Technician’s Overview</h1><p>{loading ? 'Loading technicians…' : `${raw.length.toLocaleString()} technicians registered on this platform,`} Manage and monitor all technicians on the platform.</p></div><div className="to-header-actions"><button className="to-btn-primary" disabled={!canWrite} onClick={() => setModal({
@@ -279,7 +279,7 @@ export default function TechnicianOverview() {
       {filter('performance', 'Performance', [['90', '90% & above'], ['75', '75% & above'], ['50', '50% & above']])}
       {filter('account', 'Account Status', ['active', 'invited', 'suspended', 'blocked', 'inactive'].map(s => [s, labels[s]]))}
     </div><div className="to-date-row"><div><span className="to-filter-label">Join Date</span><button className="to-date-btn" aria-expanded={dateOpen} onClick={() => setDateOpen(v => !v)}><FiCalendar />{filters.from || filters.to ? `${filters.from || 'Start'} — ${filters.to || 'Today'}` : 'Select Date Range'}</button></div><button className="to-btn-primary" onClick={clear}><FiX /> Clear Filters</button></div>{dateOpen && <div className="to-date-inputs"><label>From<input type="date" value={filters.from} max={filters.to || undefined} onChange={e => updateFilter('from', e.target.value)} /></label><label>To<input type="date" value={filters.to} min={filters.from || undefined} onChange={e => updateFilter('to', e.target.value)} /></label></div>}</section>
-    <div className="to-tabs" aria-label="Technician status">{[['all', 'All'], ['approved', 'Verified'], ['under_review', 'Under Review'], ['rejected', 'Action Required'], ['suspended', 'Suspended'], ['inactive', 'Inactive']].map(([key, label]) => <button key={key} aria-pressed={tab === key} className={`to-tab${tab === key ? ' active' : ''}`} onClick={() => {
+    <div className="to-tabs" aria-label="Technician status">{[['all', 'All'], ['approved', 'Verified'], ['under_review', 'Under Review'], ['pending', 'Pending'], ['rejected', 'Action Required'], ['suspended', 'Suspended'], ['inactive', 'Inactive']].map(([key, label]) => <button key={key} aria-pressed={tab === key} className={`to-tab${tab === key ? ' active' : ''}`} onClick={() => {
         setTab(key);
         setPage(1);
       }}>{label} <span>{counts[key].toLocaleString()}</span></button>)}</div>

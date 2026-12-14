@@ -259,20 +259,17 @@ exports.updateBookingStatus = async (req, res, next) => {
             let notification = null;
 
             if (statusChanged) {
-                const statusMessages = {
-                    Pending: 'Your booking is pending confirmation.',
-                    Confirmed: 'Your booking has been confirmed.',
-                    Assigned: `A technician has been assigned to your booking${updatedBooking.assignedTechnician?.name ? `: ${updatedBooking.assignedTechnician.name}` : ''}.`,
-                    'On the Way': 'Your technician is on the way.',
-                    'In Progress': 'Your service is now in progress.',
-                    Checkout: 'Your technician has completed the work and it is awaiting checkout.',
-                    Completed: 'Your booking has been completed.',
-                    Cancelled: 'Your booking has been cancelled.',
+                const statusTitles = {
+                    Confirmed: 'Booking Confirmed',
+                    Assigned: 'Tech Assigned',
+                    Checkout: 'Tech Checkout',
+                    Completed: 'Booking Complete',
+                    Cancelled: 'Booking Canceled',
                 };
                 notification = {
                     type: 'booking_status_updated',
-                    title: `Booking ${updatedBooking.status}`,
-                    message: statusMessages[updatedBooking.status] || `Your booking status is now ${updatedBooking.status}.`,
+                    title: statusTitles[updatedBooking.status] || updatedBooking.status,
+                    message: '',
                 };
             } else if (!previouslyAssigned && assigningTechnician) {
                 notification = {
@@ -283,12 +280,22 @@ exports.updateBookingStatus = async (req, res, next) => {
             }
 
             if (notification) {
-                console.info('[BookingNotification] Sending customer notification', { bookingId: String(updatedBooking._id), userId: String(updatedBooking.user._id), status: updatedBooking.status, type: notification.type });
+                const bookingName = (updatedBooking.services || [])
+                    .map(item => item.service?.name || item.variantName)
+                    .filter(Boolean)
+                    .join(', ') || 'Service booking';
+                const bookingId = String(updatedBooking._id);
+                notification.message = `${bookingName} (Booking ID: ${bookingId})`;
+                console.info('[BookingNotification] Sending customer notification', { bookingId, userId: String(updatedBooking.user._id), status: updatedBooking.status, type: notification.type });
                 notificationService.sendToUser(updatedBooking.user._id, {
                     ...notification,
                     data: {
-                        bookingId: String(updatedBooking._id),
+                        bookingId,
+                        bookingName,
                         status: updatedBooking.status,
+                        serviceDate: updatedBooking.serviceDate?.toISOString?.() || '',
+                        totalAmount: updatedBooking.totalAmount,
+                        paymentStatus: updatedBooking.paymentStatus || '',
                         technicianName: updatedBooking.assignedTechnician?.name || '',
                         technicianPhone: updatedBooking.assignedTechnician?.phone || '',
                     },

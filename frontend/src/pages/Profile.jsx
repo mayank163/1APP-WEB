@@ -59,6 +59,7 @@ const Profile = () => {
     const [savingAddr, setSavingAddr] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
     const [deletingAccount, setDeletingAccount] = useState(false);
+    const [savingNotificationPreference, setSavingNotificationPreference] = useState(false);
     const [planPurchases, setPlanPurchases] = useState([]);
     const [loadingPlans, setLoadingPlans] = useState(true);
 
@@ -158,6 +159,18 @@ const Profile = () => {
             toast.error(err.message || 'Failed to update profile');
         } finally {
             setUpdatingInfo(false);
+        }
+    };
+
+    const handleNotificationPreferenceChange = async (enabled) => {
+        setSavingNotificationPreference(true);
+        try {
+            await updateProfile({ notificationsEnabled: enabled });
+            toast.success(enabled ? 'App notifications turned on.' : 'App notifications turned off.');
+        } catch (err) {
+            toast.error(err.message || 'Could not update notification preferences.');
+        } finally {
+            setSavingNotificationPreference(false);
         }
     };
 
@@ -368,6 +381,32 @@ const Profile = () => {
                                 <FaUpload size={14} /> {updatingInfo ? 'Saving...' : 'Save Info'}
                             </button>
                         </form>
+                        {user?.role === 'user' && (
+                            <div className="mt-4 pt-3 border-top">
+                                <div className="d-flex align-items-center justify-content-between gap-3">
+                                    <div>
+                                        <label className="form-label fw-semibold mb-1" htmlFor="app-notifications-toggle">
+                                            App notifications
+                                        </label>
+                                        <div className="small text-muted">
+                                            Turn off new push and in-app alerts. Existing notifications stay in your inbox.
+                                        </div>
+                                    </div>
+                                    <div className="form-check form-switch flex-shrink-0">
+                                        <input
+                                            id="app-notifications-toggle"
+                                            className="form-check-input"
+                                            type="checkbox"
+                                            role="switch"
+                                            checked={user.notificationsEnabled !== false}
+                                            disabled={savingNotificationPreference}
+                                            onChange={(event) => handleNotificationPreferenceChange(event.target.checked)}
+                                            aria-label="App notifications"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {user?.role === 'technician' && <div className="card p-3 mb-3"><h5>Technician details</h5><p>Type: {user.technicianType === 'business' ? 'Business' : user.technicianType === 'freelancer' ? 'Freelancer' : 'Not provided'}</p><p>Work areas: {user.workAreas?.join(', ') || 'Not provided'}</p></div>}

@@ -152,13 +152,18 @@ const ReviewPopup = ({ bookingId, onClose, onReviewed, technicianMode = false })
 };
 
 /* ─────────────── BookingCard ─────────────── */
-const BookingCard = ({ booking, onCancelled }) => {
+const BookingCard = ({ booking, onCancelled, autoOpen = false }) => {
     const [cancelling, setCancelling] = useState(false);
     const [showDetails, setShowDetails] = useState(false);
     const [showReview, setShowReview] = useState(false);
     const [showTechnicianReview, setShowTechnicianReview] = useState(false);
 
     const [showInvoice, setShowInvoice] = useState(false);
+
+    useEffect(() => {
+        if (autoOpen) setShowDetails(true);
+    }, [autoOpen]);
+
     const status = (booking.status || 'pending').toLowerCase();
     const isCompleted = status === 'completed';
     const isCancelled = status === 'cancelled';

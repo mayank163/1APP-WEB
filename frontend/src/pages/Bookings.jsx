@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { FiSearch, FiFilter, FiCalendar, FiShield, FiArrowRight } from 'react-icons/fi';
 import bookingService from '../services/bookingService';
 import BookingCard from '../components/BookingCard';
@@ -14,6 +14,8 @@ const tabs = [ ['all', 'All Bookings'], ['upcoming', 'Upcoming'], ['completed', 
 const PAGE_SIZE = 9;
 
 const Bookings = () => {
+    const [searchParams] = useSearchParams();
+    const targetBookingId = searchParams.get('bookingId');
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -24,6 +26,14 @@ const Bookings = () => {
     const [dateRange, setDateRange] = useState('all');
     const [search, setSearch] = useState('');
     const loadBookings = () => setRefreshKey(key => key + 1);
+
+    useEffect(() => {
+        if (!targetBookingId) return;
+        setSearch(targetBookingId);
+        setTab('all');
+        setStatus('all');
+        setDateRange('all');
+    }, [targetBookingId]);
 
     useEffect(() => {
         let active = true;
@@ -104,7 +114,7 @@ const Bookings = () => {
                     <label className="bookings-search"><FiSearch /><input type="search" aria-label="Search bookings" placeholder="Search bookings…" value={search} onChange={event => setSearch(event.target.value)} /></label>
                 </div>
                 {error ? <div className="bookings-empty" role="alert"><h2>{error}</h2><button className="booking-action-secondary" onClick={loadBookings}>Try again</button></div> : visible.length ? (
-                    <div className="bookings-grid">{visible.map(booking => <BookingCard key={booking._id} booking={booking} onCancelled={loadBookings} />)}</div>
+                    <div className="bookings-grid">{visible.map(booking => <BookingCard key={booking._id} booking={booking} onCancelled={loadBookings} autoOpen={targetBookingId === booking._id} />)}</div>
                 ) : <div className="bookings-empty"><h2>{bookings.length ? 'No matching bookings' : 'No bookings yet'}</h2>
                     <p>{bookings.length ? 'Try a different search or adjust your filters.' : 'Find your next service and manage your bookings here.'}</p>
                     {bookings.length ? <button className="booking-action-secondary" onClick={() => { setTab('all'); setStatus('all'); setDateRange('all'); setSearch(''); }}>Clear filters</button> : <Link to="/services">Explore our services <FiArrowRight /></Link>}

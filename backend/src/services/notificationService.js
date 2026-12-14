@@ -44,6 +44,16 @@ const sendNotification = async ({
 
         const recipientModel = recipients[0].constructor?.modelName || recipients[0].modelName || 'User';
         const senderModel = sender?.constructor?.modelName || null;
+        if (recipientModel === 'User') {
+            const mutedUsers = await User.find({
+                _id: { $in: recipients.map(user => user._id) },
+                notificationsEnabled: false,
+            }).select('_id').lean();
+            const mutedUserIds = new Set(mutedUsers.map(user => String(user._id)));
+            recipients = recipients.filter(user => !mutedUserIds.has(String(user._id)));
+            if (!recipients.length) return;
+        }
+
         let saved;
         const documents = recipients.map(user => ({
             recipient: user._id,

@@ -412,6 +412,16 @@ exports.updateMe = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
 
+        if (Object.prototype.hasOwnProperty.call(req.body, 'notificationsEnabled')) {
+            if (typeof req.body.notificationsEnabled !== 'boolean') {
+                return res.status(400).json({ success: false, message: 'notificationsEnabled must be a boolean' });
+            }
+            if (user.role !== 'user') {
+                return res.status(400).json({ success: false, message: 'Notification preferences are only available for user accounts' });
+            }
+            user.notificationsEnabled = req.body.notificationsEnabled;
+        }
+
         if (user.role === 'technician') Object.assign(user, parseTechnicianDetails(req.body));
 
         // Explicit profile fields keep credentials and server-managed state protected.
@@ -435,7 +445,7 @@ exports.updateMe = async (req, res, next) => {
             profileImage: ['url', 's3Key'],
             bankDetails: [
                 'accountHolder', 'bankName', 'accountNumber', 'routingNumber',
-                'accountType', 'ifscCode', 'upiId', 'blankCheque'
+                'accountType', 'blankCheque'
             ],
             technicianProfile: [
                 'skills', 'experienceLevel', 'yearsOfExperience', 'certifications',
@@ -605,6 +615,41 @@ exports.forgotPassword = async (req, res, next) => {
 exports.resendOTP = exports.forgotPassword;
 
 /**
+ * @desc    Verify forgot-password OTP without resetting the password
+ * @route   POST /api/auth/verify-password-otp
+ */
+exports.verifyPasswordOTP = async (req, res, next) => {
+    try {
+        const identifier = typeof req.body?.identifier === 'string'
+            ? req.body.identifier.trim()
+            : (typeof req.body?.phone === 'string' ? req.body.phone.trim() : '');
+        const otp = req.body?.otp || req.body?.code;
+
+        if (!identifier || !otp) {
+            return res.status(400).json({ success: false, message: 'Please provide email or phone and otp' });
+        }
+
+        const useEmail = identifier.includes('@');
+        const isValid = useEmail
+            ? otpService.verifyEmailOTPWithoutConsume(identifier, otp, 'password-reset')
+            : otpService.verifyOTPWithoutConsume(identifier, otp);
+
+        if (!isValid) {
+            return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+        }
+
+        res.status(200).json({
+            success: true,
+            message: 'OTP verified successfully',
+            identifier,
+            verified: true
+        });
+    } catch (err) {
+        next(err);
+    }
+};
+
+/**
  * @desc    Reset password - verify OTP and set new password
  * @route   POST /api/auth/reset-password
  */
@@ -623,10 +668,10 @@ exports.resetPassword = async (req, res, next) => {
         }
 
         const isValid = useEmail
-            ? otpService.verifyEmailOTP(identifier, otp, 'password-reset')
-            : otpService.verifyOTP(identifier, otp);
+            ? otpService.consumeVerifiedEmailOTP(identifier, otp, 'password-reset')
+            : otpService.consumeVerifiedOTP(identifier, otp);
         if (!isValid) {
-            return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+            return res.status(400).json({ success: false, message: 'Please verify the OTP before resetting the password' });
         }
 
         const user = await User.findOne(useEmail ? { email: identifier.toLowerCase() } : phoneQuery(normalizePhone(identifier)));

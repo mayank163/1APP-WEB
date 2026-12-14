@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import authService from '../services/authService';
-import { enableBrowserNotifications } from '../services/firebaseNotifications';
+import { enableBrowserNotifications, stopBrowserNotifications } from '../services/firebaseNotifications';
 
 export const AuthContext = createContext();
 
@@ -75,7 +75,11 @@ export const AuthProvider = ({ children }) => {
     }, [user]);
 
     useEffect(() => {
-        if (user && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        if (!user || user.notificationsEnabled === false) {
+            stopBrowserNotifications();
+            return;
+        }
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             enableBrowserNotifications({ requestPermission: false }).catch(() => {});
         }
     }, [user]);

@@ -168,6 +168,9 @@ export default function BookingManagement() {
   const [refresh, setRefresh] = useState(0);
   const [serviceDetails, setServiceDetails] = useState({});
   const [serviceLoading, setServiceLoading] = useState(false);
+  const [bookingInvoice, setBookingInvoice] = useState(null);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceItems, setInvoiceItems] = useState([{ name: '', amount: '' }]);
 
   useEffect(() => {
     let active = true;
@@ -237,6 +240,30 @@ export default function BookingManagement() {
     };
   }, [selected]);
 
+  useEffect(() => {
+    if (!selected?._id) {
+      setBookingInvoice(null);
+      return undefined;
+    }
+
+    let active = true;
+    setInvoiceLoading(true);
+    adminApi.getAdminBookingInvoice(selected._id)
+      .then(response => {
+        if (active) setBookingInvoice(response.data?.invoice || null);
+      })
+      .catch(() => {
+        if (active) toast.error('Could not load the Stripe invoice.');
+      })
+      .finally(() => {
+        if (active) setInvoiceLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selected?._id]);
+
   const openUpdate = () => {
     setForm({ status: selected.status, paymentStatus: selected.paymentStatus });
     setModal('update');
@@ -270,6 +297,60 @@ export default function BookingManagement() {
     }
   };
 
+  const openInvoiceForm = () => {
+    setInvoiceItems(bookingInvoice?.status === 'failed'
+      ? bookingInvoice.items.map(item => ({ name: item.name, amount: String(item.amount) }))
+      : [{ name: '', amount: '' }]);
+    setModal('invoice');
+  };
+
+  const refreshStripeInvoice = async () => {
+    setInvoiceLoading(true);
+    try {
+      const response = await adminApi.getAdminBookingInvoice(selected._id);
+      setBookingInvoice(response.data?.invoice || null);
+      if (response.data?.invoice) {
+        setSelected(current => ({ ...current, totalAmount: response.data.invoice.totalAmount }));
+        setBookings(current => current.map(booking => booking._id === selected._id
+          ? { ...booking, totalAmount: response.data.invoice.totalAmount }
+          : booking));
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not refresh the Stripe invoice.');
+    } finally {
+      setInvoiceLoading(false);
+    }
+  };
+
+  const createInvoice = async event => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const response = await adminApi.createAdminBookingInvoice(selected._id, {
+        items: invoiceItems.map(item => ({ name: item.name, amount: Number(item.amount) }))
+      });
+      setBookingInvoice(response.data?.invoice || null);
+      if (response.data?.invoice) {
+        setSelected(current => ({ ...current, totalAmount: response.data.invoice.totalAmount }));
+        setBookings(current => current.map(booking => booking._id === selected._id
+          ? { ...booking, totalAmount: response.data.invoice.totalAmount }
+          : booking));
+      }
+      setModal(null);
+      toast.success(response.message || 'Invoice emailed to the customer.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not create the invoice.');
+      try {
+        const response = await adminApi.getAdminBookingInvoice(selected._id);
+        setBookingInvoice(response.data?.invoice || null);
+      } catch {
+        toast.error('Could not refresh the invoice status.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pages = Math.max(1, Math.ceil(total / limit));
   const pageNumbers = Array.from(
     new Set([
@@ -287,6 +368,9 @@ export default function BookingManagement() {
     })
     .filter(Boolean)
     .join(', ');
+  const enteredInvoiceTotal = invoiceItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const paidBookingCharge = selected?.paymentStatus === 'Paid' ? Number(selected.totalAmount) || 0 : 0;
+  const invoiceBalanceDue = enteredInvoiceTotal - paidBookingCharge;
   const history = selected?.tracking?.statusHistory || selected?.statusHistory || [];
   const events = history.length
     ? history.map((e) => ({
@@ -696,18 +780,58 @@ export default function BookingManagement() {
           </div>
 
           <Card title="INVOICE" Icon={FiFileText} className="bm-invoice">
-            {selected.status === 'Completed' ? (
+            {invoiceLoading ? (
+              <p role="status">Loading invoice status…</p>
+            ) : bookingInvoice ? (
               <div className="bm-invoice-ready">
-                <p>Booking completed. Your invoice is ready to download.</p>
+                <p>
+                  Stripe invoice <strong>{bookingInvoice.invoiceNumber || bookingInvoice.id}</strong>
+                  {' · '}{bookingInvoice.status}
+                </p>
+                <p>Final service total: {money(bookingInvoice.totalAmount)}</p>
+                {bookingInvoice.bookingPaymentCredit > 0 && (
+                  <p>Booking payment received: −{money(bookingInvoice.bookingPaymentCredit)}</p>
+                )}
+                <p><strong>Balance due: {money(bookingInvoice.balanceDue)}</strong></p>
+                <p>For {bookingInvoice.customerEmail}</p>
+                {bookingInvoice.status === 'paid' && <p>Payment received by Stripe.</p>}
+                {bookingInvoice.hostedInvoiceUrl && (
+                  <a className="bm-button bm-primary" href={bookingInvoice.hostedInvoiceUrl} target="_blank" rel="noreferrer">
+                    <FiCreditCard /> Open Stripe invoice
+                  </a>
+                )}
+                {bookingInvoice.invoicePdf && (
+                  <a className="bm-button" href={bookingInvoice.invoicePdf} target="_blank" rel="noreferrer">
+                    <FiFileText /> Download PDF
+                  </a>
+                )}
+                <button className="bm-button" disabled={invoiceLoading} onClick={refreshStripeInvoice}>
+                  Refresh status
+                </button>
+                {['failed', 'open'].includes(bookingInvoice.status) && !bookingInvoice.sentAt && selected.status === 'Completed' && (
+                  <button className="bm-button bm-primary" onClick={openInvoiceForm}>
+                    <FiPlus /> Retry invoice
+                  </button>
+                )}
+              </div>
+            ) : selected.status === 'Completed' ? (
+              <div className="bm-invoice-ready">
+                <p>Enter the final itemized service total. Any paid booking charge will be deducted automatically.</p>
                 <button
                   className="bm-button bm-primary"
+                  onClick={openInvoiceForm}
+                >
+                  <FiPlus /> Create and email invoice
+                </button>
+                <button
+                  className="bm-button"
                   onClick={() => setShowInvoice(true)}
                 >
-                  <FiFileText /> View Invoice
+                  <FiFileText /> View booking invoice
                 </button>
               </div>
             ) : (
-              <p>Invoice will be generated on completion.</p>
+              <p>The itemized Stripe invoice can be created after the booking is completed.</p>
             )}
           </Card>
         </>
@@ -835,7 +959,6 @@ export default function BookingManagement() {
                   </label>
                 </>
               )}
-
               <div className="bm-modal-actions">
                 <button
                   type="button"
@@ -851,6 +974,80 @@ export default function BookingManagement() {
                     : modal === 'invite'
                       ? 'Send Invitation'
                       : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {modal === 'invoice' && (
+        <div className="bm-modal-backdrop" onClick={() => !busy && setModal(null)}>
+          <section
+            className="bm-modal bm-invoice-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create Stripe invoice"
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="bm-modal-heading">
+              <h2>{bookingInvoice?.status === 'failed' ? 'Retry Stripe invoice' : 'Create Stripe invoice'}</h2>
+              <button aria-label="Close dialog" disabled={busy} onClick={() => setModal(null)}><FiX /></button>
+            </div>
+            <p className="bm-invoice-secure-note">
+              Enter all items for the final service total. The paid booking charge of {money(paidBookingCharge)} will be deducted automatically. Stripe emails the balance due; customers pay securely on Stripe.
+            </p>
+            <form onSubmit={createInvoice}>
+              {invoiceItems.map((item, index) => (
+                <div className="bm-invoice-line" key={index}>
+                  <label>
+                    Item name
+                    <input
+                      required
+                      maxLength={120}
+                      value={item.name}
+                      onChange={event => setInvoiceItems(lines => lines.map((line, lineIndex) => lineIndex === index ? { ...line, name: event.target.value } : line))}
+                    />
+                  </label>
+                  <label>
+                    Amount (USD)
+                    <input
+                      required
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={item.amount}
+                      onChange={event => setInvoiceItems(lines => lines.map((line, lineIndex) => lineIndex === index ? { ...line, amount: event.target.value } : line))}
+                    />
+                  </label>
+                  {invoiceItems.length > 1 && (
+                    <button
+                      type="button"
+                      className="bm-invoice-remove"
+                      aria-label={`Remove invoice item ${index + 1}`}
+                      onClick={() => setInvoiceItems(lines => lines.filter((_, lineIndex) => lineIndex !== index))}
+                    ><FiX /></button>
+                  )}
+                </div>
+              ))}
+              {invoiceItems.length < 50 && (
+                <button type="button" className="bm-text-button bm-add-invoice-line" onClick={() => setInvoiceItems(lines => [...lines, { name: '', amount: '' }])}>
+                  <FiPlus /> Add item
+                </button>
+              )}
+              <div className="bm-invoice-form-total">
+                <div>Final service total: {money(enteredInvoiceTotal)}</div>
+                {paidBookingCharge > 0 && <div>Less booking payment received: −{money(paidBookingCharge)}</div>}
+                <strong>Balance due: {money(invoiceBalanceDue)}</strong>
+              </div>
+              {enteredInvoiceTotal > 0 && invoiceBalanceDue <= 0 && (
+                <p className="bm-invoice-secure-note" role="alert">
+                  The final amount is fully covered by the booking payment. No additional invoice is due; review any refund separately.
+                </p>
+              )}
+              <div className="bm-modal-actions">
+                <button type="button" className="bm-button" disabled={busy} onClick={() => setModal(null)}>Cancel</button>
+                <button className="bm-button bm-primary" disabled={busy || invoiceBalanceDue <= 0}>
+                  {busy ? 'Sending…' : 'Create and email invoice'}
                 </button>
               </div>
             </form>

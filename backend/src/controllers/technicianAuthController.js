@@ -628,7 +628,7 @@ exports.reuploadDocument = async (req, res, next) => {
 
 exports.updateBankDetails = async (req, res, next) => {
   try {
-    const { accountHolder, bankName, accountNumber, routingNumber, accountType, ifscCode, upiId } = req.body;
+    const { accountHolder, bankName, accountNumber, routingNumber, accountType } = req.body;
     const technician = await User.findById(req.user._id);
     if (!technician || technician.role !== 'technician') {
       return res.status(403).json({ success: false, message: 'Only technician accounts can update bank details' });
@@ -648,9 +648,11 @@ exports.updateBankDetails = async (req, res, next) => {
       routingNumber: routingNumber ?? technician.bankDetails?.routingNumber ?? '',
       accountType: accountType ?? technician.bankDetails?.accountType ?? '',
       version: (technician.bankDetails?.version || 0) + 1,
-      ifscCode:      ifscCode      || technician.bankDetails?.ifscCode      || '',
-      upiId:         upiId         || technician.bankDetails?.upiId         || '',
       blankCheque,
+      verificationStatus: 'pending',
+      verificationNotes: '',
+      reviewedBy: null,
+      reviewedAt: null,
     };
     await technician.save();
     res.status(200).json({ success: true, message: 'Bank details updated successfully', data: { user: technician } });

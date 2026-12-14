@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
+const adminBookingInvoiceController = require('../controllers/adminBookingInvoiceController');
 const { protect, checkPermission } = require('../middleware/auth');
 
 const { authIpLimiter, authAccountLimiter } = require('../middleware/authRateLimit');
@@ -25,6 +26,8 @@ router.get('/me', (req, res) => {
 router.get('/stats', checkPermission('dashboard', 'read'), adminController.getDashboardStats);
 router.get('/bookings', checkPermission('bookings', 'read'), adminController.getAllBookings);
 router.put('/bookings/:id', checkPermission('bookings', 'write'), adminController.updateBookingStatus);
+router.get('/bookings/:id/invoice', checkPermission('bookings', 'read'), adminBookingInvoiceController.getInvoice);
+router.post('/bookings/:id/invoice', checkPermission('bookings', 'write'), adminBookingInvoiceController.createInvoice);
 router.post('/users', checkPermission('users', 'write'), adminController.createCustomer);
 router.put('/users/:id', checkPermission('users', 'write'), adminController.updateCustomer);
 router.get('/users', checkPermission('users', 'read'), adminController.getAllUsers);

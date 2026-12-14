@@ -1,17 +1,44 @@
 import { cssValue } from '../utils/cssValue';
 import '../styles/NotificationBell.css';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaBell } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import API from '../services/api';
+import { AuthContext } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { enableBrowserNotifications } from '../services/firebaseNotifications';
 
 const PAGE_LIMIT = 10;
 
+const getNotificationPath = (item, role) => {
+  const redirectTo = item.data?.redirectTo;
+  if (typeof redirectTo === 'string' && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+    try {
+      const destination = new URL(redirectTo, window.location.origin);
+      if (destination.origin === window.location.origin) {
+        return `${destination.pathname}${destination.search}${destination.hash}`;
+      }
+    } catch {
+      // Invalid notification destinations are ignored.
+    }
+  }
+
+  if (item.data?.withdrawalId) {
+    return `/technician?withdrawalId=${encodeURIComponent(item.data.withdrawalId)}`;
+  }
+  if (item.data?.jobId) {
+    return `/technician?jobId=${encodeURIComponent(item.data.jobId)}`;
+  }
+  if (item.data?.bookingId) {
+    return `/bookings?bookingId=${encodeURIComponent(item.data.bookingId)}`;
+  }
+  return role === 'technician' ? '/technician' : '/bookings';
+};
+
 const NotificationBell = () => {
   const navigate = useNavigate();
+  const { user } = useContext(AuthContext);
   const { socket } = useSocket();
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
@@ -68,7 +95,7 @@ const NotificationBell = () => {
   }, [open]);
 
   useEffect(() => {
-    if (!socket) return undefined;
+    if (!socket || user?.notificationsEnabled === false) return undefined;
     const onNotification = ({ notification }) => {
       if (!notification) return;
       console.info('[Notification] Live socket notification received', { id: notification._id, type: notification.type });
@@ -80,11 +107,12 @@ const NotificationBell = () => {
     };
     socket.on('notification:new', onNotification);
     return () => socket.off('notification:new', onNotification);
-  }, [socket]);
+  }, [socket, user?.notificationsEnabled]);
 
   const toggle = () => {
     setOpen(value => !value);
     setNotificationError('');
+    if (user?.notificationsEnabled === false) return;
     enableBrowserNotifications().catch(error => {
       console.error('[Notification] Could not enable notifications', { message: error.message });
       setNotificationError(error.message || 'Could not enable browser notifications.');
@@ -103,15 +131,9 @@ const NotificationBell = () => {
       }
     }
 
-    if (item.data?.withdrawalId) {
-      setOpen(false);
-      navigate(`/technician?withdrawalId=${encodeURIComponent(item.data.withdrawalId)}`);
-      return;
-    }
-    const jobId = item.data?.jobId;
-    if (!jobId) return;
+    const path = getNotificationPath(item, user?.role);
     setOpen(false);
-    navigate(`/technician?jobId=${encodeURIComponent(jobId)}`);
+    navigate(path);
   };
 
   const markAllRead = async () => {
@@ -150,12 +172,13 @@ const NotificationBell = () => {
         </div>
         {notificationError && <div className="small text-danger px-2 py-2">{notificationError}</div>}
         <div className="ui-notificationbell-3" onScroll={handleScroll} >
-          {items.length === 0 && !loadingMore ? <div className="text-muted small px-2 py-3">No notifications yet.</div> : items.map(item => (
-            <button key={item._id} type="button" className="border-top px-2 py-2 text-start w-100 bg-white ui-notificationbell-4" onClick={() => openNotification(item)} style={{ "--ui-notificationbell-4-cursor": cssValue((item.data?.jobId || item.data?.withdrawalId) ? 'pointer' : 'default', "cursor") }}>
+          {items.length === 0 && !loadingMore ? <div className="text-muted small px-2 py-3">No notifications yet.</div> : items.map(item => {
+            const path = getNotificationPath(item, user?.role);
+            return <button key={item._id} type="button" className="border-top px-2 py-2 text-start w-100 bg-white ui-notificationbell-4" onClick={() => openNotification(item)} style={{ "--ui-notificationbell-4-cursor": cssValue(path ? 'pointer' : 'default', "cursor") }}>
               <div className="small fw-semibold">{!item.isRead && <span className="d-inline-block rounded-circle bg-primary me-1 ui-notificationbell-5" aria-label="Unread"  />}{item.title}</div>
               <div className="small text-muted">{item.message}</div>
             </button>
-          ))}
+          })}
           {loadingMore && <div className="text-muted small text-center py-2">Loading notifications...</div>}
         </div>
       </div>}

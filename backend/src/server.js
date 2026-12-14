@@ -226,7 +226,7 @@ let startupStage = 'connecting to MongoDB';
 async function start() {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     // Initialize critical uniqueness constraints before accepting payments.
-    for (const name of ['User', 'Admin', 'TechnicianJob', 'Offer', 'OfferUsage', 'OfferRedemption', 'TechnicianWithdrawal', 'TechnicianPayoutRecipient', 'PaymentAttempt', 'Booking']) {
+    for (const name of ['User', 'Admin', 'TechnicianJob', 'Offer', 'OfferUsage', 'OfferRedemption', 'TechnicianWithdrawal', 'TechnicianPayoutRecipient', 'PaymentAttempt', 'Booking', 'BookingInvoice']) {
         startupStage = `initializing ${name} indexes`;
         await require(`./models/${name}`).init();
     }

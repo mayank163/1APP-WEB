@@ -29,12 +29,12 @@ import carboniteLogo from '../assets/brands/carbonite.svg';
 import angiLogo from '../assets/brands/angi.png';
 
 const homeBrands = [
-    { name: 'Angi', logo: angiLogo, wordmark: true },
-    { name: 'Bark', logo: barkLogo, wordmark: true },
-    { name: 'Thumbtack', logo: thumbtackLogo },
-    { name: 'NordVPN', logo: nordvpnLogo, wordmark: true },
-    { name: 'AKKO', logo: akkoLogo, wordmark: true },
-    { name: 'Carbonite', logo: carboniteLogo, wordmark: true },
+    { name: 'Angi', logo: angiLogo, url: 'https://www.angi.com/', wordmark: true },
+    { name: 'Bark', logo: barkLogo, url: 'https://www.bark.com/', wordmark: true },
+    { name: 'Thumbtack', logo: thumbtackLogo, url: 'https://www.thumbtack.com/', wordmark: true},
+    { name: 'NordVPN', logo: nordvpnLogo, url: 'https://go.nordpass.io/aff_c?offer_id=488&aff_id=100974&url_id=9356', wordmark: true },
+    { name: 'AKKO', logo: akkoLogo, url: 'https://www.getakko.com/', wordmark: true },
+    { name: 'Carbonite', logo: carboniteLogo, url: 'https://account.carbonite.com/account/logon?ReturnUrl=https%3a%2f%2fportal.carbonite.com%2f%23%2faccounts', wordmark: true },
 ];
 
 const customerReviews = [
@@ -63,15 +63,17 @@ const customerReviews = [
 
 const HomeBrandLogos = ({ brands }) => (
     <div className="home-brand-logos">
-        {brands.map(({ name, logo, wordmark }) => (
-            <div className="home-brand-logo" key={name}>
-                <img src={logo} alt={wordmark ? name : ''} loading="lazy"
-                    onError={(event) => {
-                        event.currentTarget.classList.add('ui-image-hidden');
-                        event.currentTarget.nextElementSibling.hidden = false;
-                    }} />
-                <span hidden={wordmark}>{name}</span>
-            </div>
+        {brands.map(({ name, logo, url, wordmark }) => (
+            <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${name} website`} key={name}>
+                <div className="home-brand-logo">
+                    <img src={logo} alt={wordmark ? name : ''} loading="lazy"
+                        onError={(event) => {
+                            event.currentTarget.classList.add('ui-image-hidden');
+                            event.currentTarget.nextElementSibling.hidden = false;
+                        }} />
+                    <span hidden={wordmark}>{name}</span>
+                </div>
+            </a>
         ))}
     </div>
 );

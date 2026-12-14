@@ -7,7 +7,7 @@ const { validateRegister, validateVerifyRegister, validateLogin } = require('../
 const upload = require('../middleware/upload');
 
 // Public routes
-router.use(['/apple/challenge', '/apple', '/start-register', '/verify-register', '/register', '/login', '/google', '/google-signup', '/forgot-password', '/resend-otp', '/reset-password', '/refresh-token', '/send-otp', '/verify-otp'], authIpLimiter, authAccountLimiter);
+router.use(['/apple/challenge', '/apple', '/start-register', '/verify-register', '/register', '/login', '/google', '/google-signup', '/forgot-password', '/verify-password-otp', '/resend-otp', '/reset-password', '/refresh-token', '/send-otp', '/verify-otp'], authIpLimiter, authAccountLimiter);
 router.post('/apple/challenge', authController.appleChallenge);
 router.post('/apple', authController.appleLogin);
 router.post('/start-register', validateRegister, authController.startRegister);
@@ -17,6 +17,7 @@ router.post('/login', validateLogin, authController.login);
 router.post('/google', authController.googleLogin);
 router.post('/google-signup', authController.googleSignup);
 router.post('/forgot-password', authController.forgotPassword);
+router.post('/verify-password-otp', authController.verifyPasswordOTP);
 router.post('/resend-otp', authController.resendOTP);
 router.post('/reset-password', authController.resetPassword);
 router.post('/refresh-token', authController.refreshToken);

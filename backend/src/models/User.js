@@ -103,9 +103,15 @@ const userSchema = new mongoose.Schema({
         routingNumber: { type: String, default: '' },
         accountType: { type: String, enum: ['', 'checking', 'savings'], default: '' },
         version: { type: Number, default: 1 },
-        ifscCode: { type: String, default: '' },
-        upiId: { type: String, default: '' },
-        blankCheque: { type: String, default: '' }
+        blankCheque: { type: String, default: '' },
+        verificationStatus: {
+            type: String,
+            enum: ['pending', 'approved', 'rejected'],
+            default: 'pending'
+        },
+        verificationNotes: { type: String, default: '', maxlength: 500 },
+        reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
+        reviewedAt: { type: Date, default: null }
     },
     profileCompleted: {
         type: Boolean,
@@ -191,6 +197,10 @@ const userSchema = new mongoose.Schema({
     fcmTokens: {
     type: [String],
     default: [],    
+    },
+    notificationsEnabled: {
+        type: Boolean,
+        default: true
     },
     cart: [
         {

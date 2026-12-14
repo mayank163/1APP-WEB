@@ -36,7 +36,6 @@ const DOC_LABELS = {
   cvResume: 'CV / Resume',
   backgroundVerification: 'Background Check',
 };
-
 const DOC_GROUPS = [
   [
     'Identity Documents',
@@ -445,7 +444,7 @@ function Dashboard({
                     </select>
                   </td>
                   <td className="tv-note-cell">
-                    {request.verificationNotes || 'Unassigned'}
+                    {request.verificationNotes || 'Not Available'}
                   </td>
                   <td>
                     <button
@@ -495,7 +494,7 @@ function Dashboard({
   );
 }
 
-function DocumentReview({ request, requests, onReload }) {
+function DocumentReview({ request, requests, onReload, canWrite }) {
   const navigate = useNavigate();
   const [selectedKey, setSelectedKey] = useState('');
   const [reviewStatus, setReviewStatus] = useState('approved');
@@ -589,12 +588,6 @@ function DocumentReview({ request, requests, onReload }) {
   const backgroundDocuments = ['backgroundVerification'].filter(
     key => request.documents?.[key],
   );
-  const hasBankDetails = Boolean(
-    request.bankDetails?.accountHolder &&
-      request.bankDetails?.bankName &&
-      request.bankDetails?.accountNumber &&
-      request.bankDetails?.ifscCode,
-  );
   const verificationChecks = [
     {
       label: 'Identity Documents',
@@ -620,7 +613,6 @@ function DocumentReview({ request, requests, onReload }) {
           key => documentStatus(request, key) === 'approved',
         ),
     },
-    { label: 'Bank Details', complete: hasBankDetails },
   ];
   const allVerificationChecksComplete = verificationChecks.every(
     ({ complete }) => complete,
@@ -764,6 +756,8 @@ function DocumentReview({ request, requests, onReload }) {
         </aside>
 
         <main className="tv-document-workspace">
+          {selected && (
+            <>
           {/* <div className="tv-preview-toolbar">
             <span>
               <FiSearch /> 100% <FiSearch />
@@ -922,6 +916,8 @@ function DocumentReview({ request, requests, onReload }) {
               </dl>
             </section>
           </div>
+            </>
+          )}
         </main>
       </div>
 
@@ -1120,6 +1116,7 @@ export default function TechnicianVerification() {
         request={request}
         requests={requests}
         onReload={loadRequests}
+        canWrite={canWrite}
       />
     );
   }

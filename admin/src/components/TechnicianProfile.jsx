@@ -43,6 +43,7 @@ import {
   FiPhone,
   FiCalendar,
   FiTool,
+  FiCreditCard,
   FiMessageSquare,
   FiShield,
 } from "react-icons/fi";
@@ -1154,6 +1155,7 @@ export default function TechnicianProfile({
   onAdd,
   onInvite,
   onNoteSaved,
+  canViewBankDetails,
 }) {
   const [tab, setTab] = useState("overview");
   const [financial, setFinancial] = useState(null);
@@ -1166,6 +1168,9 @@ export default function TechnicianProfile({
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [editingNote, setEditingNote] = useState(false);
+  const [bankDetails, setBankDetails] = useState(null);
+  const [bankDetailsLoading, setBankDetailsLoading] = useState(false);
+  const [bankDetailsError, setBankDetailsError] = useState("");
   useEffect(() => {
     let active = true;
     setFinancialLoading(true);
@@ -1185,6 +1190,26 @@ export default function TechnicianProfile({
       active = false;
     };
   }, [technician._id, retry]);
+  useEffect(() => {
+    if (!canViewBankDetails) return undefined;
+    let active = true;
+    setBankDetailsLoading(true);
+    setBankDetailsError("");
+    adminApi
+      .getTechnicianBankDetails(technician._id)
+      .then((result) => {
+        if (active) setBankDetails(result.data?.bankDetails || {});
+      })
+      .catch((error) => {
+        if (active) setBankDetailsError(errorMessage(error));
+      })
+      .finally(() => {
+        if (active) setBankDetailsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canViewBankDetails, technician._id]);
   const technicianJobs = useMemo(
     () =>
       jobs.filter(
@@ -1586,6 +1611,35 @@ export default function TechnicianProfile({
                   </footer>
                 </div>
               </Panel>
+              {canViewBankDetails && (
+                <Panel
+                  title="Bank Details"
+                  action={
+                    <Status
+                      value={bankDetails?.verificationStatus || "pending"}
+                      label={bankDetails?.verificationStatus || "Pending"}
+                    />
+                  }
+                >
+                  {bankDetailsLoading ? (
+                    <p>Loading bank details…</p>
+                  ) : bankDetailsError ? (
+                    <p className="tp-error" role="alert">
+                      {bankDetailsError}
+                    </p>
+                  ) : (
+                    <InfoRows
+                      rows={[
+                        [FiUser, "Account Holder", bankDetails?.accountHolder],
+                        [FiCreditCard, "Bank Name", bankDetails?.bankName],
+                        [FiCreditCard, "Account Number", bankDetails?.accountNumber],
+                        [FiCreditCard, "Account Type", bankDetails?.accountType],
+                        [FiShield, "Routing Number", bankDetails?.routingNumber],
+                      ]}
+                    />
+                  )}
+                </Panel>
+              )}
             </div>
             <div className="tp-stack">
               <Panel title="Professional Information" action={edit}>

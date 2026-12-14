@@ -765,7 +765,7 @@
   min-height: 290px;
   padding: var(--admin-space-20px);
   border: 1px solid var(--admin-color--d9dce3);
-  border-radius: 0 0 13px 13px;
+  border-radius: 13px;
   background: var(--admin-color--f7f7f8)
 }
 
@@ -915,6 +915,26 @@
 .tv-info-panel dd {
   margin: 0;
   font-weight: 600
+}
+
+.tv-bank-verification-workspace {
+  display: grid;
+  gap: var(--admin-space-12px);
+  min-height: 100%;
+  padding: var(--admin-space-12px);
+  background: var(--admin-color-white)
+}
+
+.tv-bank-verification-heading h2 {
+  margin: 0;
+  font-size: var(--admin-font-size-18px)
+}
+
+.tv-bank-verification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-space-10px)
 }
 
 .tv-overall-panel {

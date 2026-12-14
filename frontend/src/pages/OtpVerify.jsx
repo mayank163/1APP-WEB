@@ -58,14 +58,25 @@ const OtpVerify = () => {
         }
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const code = otp.join('');
         if (code.length < 6) {
             toast.error('Please enter the 6-digit OTP');
             return;
         }
-        navigate('/reset-password', { state: { phone, otp: code, identifier: identifier || phone } });
+        try {
+            const { data } = await axios.post(process.env.REACT_APP_API_URL + '/auth/verify-password-otp', {
+                identifier: identifier || phone,
+                otp: code,
+            });
+            if (data.success) {
+                toast.success(data.message);
+                navigate('/reset-password', { state: { phone, otp: code, identifier: identifier || phone } });
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'OTP verification failed');
+        }
     };
 
     const isEmail = channel === 'email' || identifier?.includes('@');

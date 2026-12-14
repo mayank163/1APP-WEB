@@ -67,6 +67,8 @@ const adminApi = {
 
     // ─── Bookings ──────────────────────────────────────────────────────────────
     getBookings: async (params = {}) => (await API.get('/admin/bookings', { params })).data,
+    getAdminBookingInvoice: async (id) => (await API.get(`/admin/bookings/${id}/invoice`)).data,
+    createAdminBookingInvoice: async (id, payload) => (await API.post(`/admin/bookings/${id}/invoice`, payload)).data,
     getBookingInvoice: async (id) => (await API.get(`/bookings/${id}/invoice/details`)).data,
     downloadBookingInvoice: async (id) => (await API.get(`/bookings/${id}/invoice`, { responseType: 'blob' })).data,
     updateBooking: async (id, data) => (await API.put(`/admin/bookings/${id}`, data)).data,
@@ -116,6 +118,7 @@ const adminApi = {
     getTechnicianVerificationRequests: async () => (await API.get('/admin/technician-verifications')).data,
     updateTechnicianVerificationStatus: async (technicianId, payload) => (await API.patch(`/admin/technician-verifications/${technicianId}/status`, payload)).data,
     assignTechnicianReviewer: async (technicianId, reviewerId) => (await API.patch(`/admin/technician-verifications/${technicianId}/reviewer`, { reviewerId })).data,
+    getTechnicianBankDetails: async (technicianId) => (await API.get(`/admin/technician-verifications/${technicianId}/bank-details`)).data,
     updateDocumentStatus: async (technicianId, documentId, payload) => (await API.patch(`/admin/technician-verifications/${technicianId}/documents/${documentId}`, payload)).data,
 
     // ─── Users ─────────────────────────────────────────────────────────────────

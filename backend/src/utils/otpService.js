@@ -78,6 +78,19 @@ const verifyOTP = (value, code, purpose = 'phone') => {
 };
 
 const getLastOTP = (value, purpose = 'phone') => otpStore.get(`${purpose}:${normalizePhone(value)}`)?.otp || null;
+const verifyOTPWithoutConsume = (value, code, purpose = 'phone') => {
+    const key = `${purpose}:${normalizePhone(value)}`;
+    const data = otpStore.get(key);
+    if (!data) return false;
+    if (Date.now() > data.expires || ++data.attempts > 5) {
+        otpStore.delete(key);
+        return false;
+    }
+    if (data.otp !== String(code)) return false;
+    data.verified = true;
+    return true;
+};
+
 const verifyEmailOTP = (value, code, purpose = 'email') => {
     const email = String(value || '').trim().toLowerCase();
     const key = `${purpose}:email:${email}`;
@@ -92,6 +105,45 @@ const verifyEmailOTP = (value, code, purpose = 'email') => {
     return true;
 };
 
+const verifyEmailOTPWithoutConsume = (value, code, purpose = 'email') => {
+    const email = String(value || '').trim().toLowerCase();
+    const key = `${purpose}:email:${email}`;
+    const data = otpStore.get(key);
+    if (!data) return false;
+    if (Date.now() > data.expires || ++data.attempts > 5) {
+        otpStore.delete(key);
+        return false;
+    }
+    if (data.otp !== String(code)) return false;
+    data.verified = true;
+    return true;
+};
+
+const consumeVerifiedOTP = (value, code, purpose = 'phone') => {
+    const key = `${purpose}:${normalizePhone(value)}`;
+    const data = otpStore.get(key);
+    if (!data || !data.verified || data.otp !== String(code)) return false;
+    if (Date.now() > data.expires) {
+        otpStore.delete(key);
+        return false;
+    }
+    otpStore.delete(key);
+    return true;
+};
+
+const consumeVerifiedEmailOTP = (value, code, purpose = 'email') => {
+    const email = String(value || '').trim().toLowerCase();
+    const key = `${purpose}:email:${email}`;
+    const data = otpStore.get(key);
+    if (!data || !data.verified || data.otp !== String(code)) return false;
+    if (Date.now() > data.expires) {
+        otpStore.delete(key);
+        return false;
+    }
+    otpStore.delete(key);
+    return true;
+};
+
 const getLastEmailOTP = (value, purpose = 'email') =>
     otpStore.get(`${purpose}:email:${String(value || '').trim().toLowerCase()}`)?.otp || null;
 
@@ -101,6 +153,10 @@ module.exports = {
     sendEmailOTP,
     verifyOTP,
     verifyEmailOTP,
+    verifyOTPWithoutConsume,
+    verifyEmailOTPWithoutConsume,
+    consumeVerifiedOTP,
+    consumeVerifiedEmailOTP,
     getLastOTP,
     getLastEmailOTP,
     simulationEnabled,

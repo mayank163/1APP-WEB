@@ -43,7 +43,6 @@ const getTechnicianVerificationRequests = async (req, res, next) => {
         verificationStatus: user.technicianProfile?.verificationStatus || 'not-started',
         verificationNotes: user.technicianProfile?.verificationNotes || '',
         submittedAt: user.technicianProfile?.submittedAt || user.createdAt,
-        bankDetails: user.bankDetails || {},
       }));
 
     res.status(200).json({ success: true, data: { requests, reviewers } });
@@ -112,6 +111,28 @@ const assignReviewer = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+const getTechnicianBankDetails = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.technicianId)) {
+      return res.status(400).json({ success: false, message: 'Invalid technician ID' });
+    }
+    const technician = await User.findOne({
+      _id: req.params.technicianId,
+      role: 'technician',
+    }).select('bankDetails');
+    if (!technician) {
+      return res.status(404).json({ success: false, message: 'Technician not found' });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: { bankDetails: technician.bankDetails || {} },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // PATCH /api/admin/technician-verifications/:technicianId/documents/:documentId
 const updateDocumentStatus = async (req, res, next) => {
   try {
@@ -162,4 +183,5 @@ module.exports = {
   updateTechnicianVerificationStatus,
   updateDocumentStatus,
   assignReviewer,
+  getTechnicianBankDetails,
 };

@@ -47,6 +47,6 @@ function balance(user, withdrawals) {
 function onboardingBank(user) {
   const bank = user?.bankDetails;
   if (!bank || ![bank.accountHolder, bank.bankName, bank.accountNumber].every(v => typeof v === 'string' && v.trim())) return null;
-  return { accountHolder: bank.accountHolder.trim(), bankName: bank.bankName.trim(), accountNumber: bank.accountNumber.trim(), routingNumber: bank.routingNumber || '', accountType: bank.accountType || '', ...(bank.ifscCode ? { ifscCode: bank.ifscCode } : {}) };
+  return { accountHolder: bank.accountHolder.trim(), bankName: bank.bankName.trim(), accountNumber: bank.accountNumber.trim(), routingNumber: bank.routingNumber || '', accountType: bank.accountType || '' };
 }
 module.exports = { onboardingBank, ACTIVE, fail, encrypt, decrypt, validateBank, amountCents, cents, balance };

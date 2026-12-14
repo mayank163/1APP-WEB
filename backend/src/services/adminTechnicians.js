@@ -100,14 +100,6 @@ const checkDuplicate = async (details, excludeId) => {
     throw fail('This mobile number or email is already registered.', 409);
   }
 };
-const activationURL = (phone = '') => {
-  const base = process.env.TECHNICIAN_ACTIVATION_URL;
-  if (!base) throw fail('TECHNICIAN_ACTIVATION_URL is not configured.', 503);
-  const url = new URL(base);
-  if (!['https:', 'http:'].includes(url.protocol)) throw fail('Invalid activation URL configuration.', 503);
-  if (phone) url.searchParams.set('phone', phone);
-  return url.toString();
-};
 const deliverInvitation = async ({
   name,
   phone,
@@ -115,42 +107,37 @@ const deliverInvitation = async ({
   sms,
   mail
 }) => {
-  // const url = activationURL(phone);
-  const url = 'https://1oneapp.com/join-as-technician';
-  const safeUrl = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const androidUrl = 'https://play.google.com/store/apps/details?id=com.sos.technician';
+  const iosUrl = 'https://apps.apple.com/in/app/sos-technician-partner/id6827314714';
   const deliveries = [];
   if (sms) deliveries.push({
     channel: 'sms',
     target: phone,
     send: () => sendSMS(phone, `Hello ${String(name || '').trim()},
 
-Harris Grey from SOS Geek invites you to join SOS Geek as a Technician!
+You are invited to join SOS as a technician. Download the SOS Technician Partner app to get started:
 
-Complete the registration form at the link below to unlock a variety of work opportunities across different locations throughout the United States.
-
-Register here: ${url}
-
-Join SOS Geek today and take the next step toward expanding your professional opportunities!
+Android: ${androidUrl}
+iOS: ${iosUrl}
 
 Best regards,
-Harris Grey
-SOS Geek`)
+SOS Team`)
   });
   if (mail) deliveries.push({
     channel: 'email',
     target: email,
     send: () => sendEmail({
       to: email,
-      subject: 'Your SOS technician invitation',
-      text: `SOS invites you to join SOS as a technician. Verify your mobile number and set your password: ${url}`,
+      subject: 'Download the SOS Technician Partner app',
+      text: `Hello ${String(name || '').trim()},\n\nYou are invited to join SOS as a technician. Download the SOS Technician Partner app to get started:\n\nAndroid: ${androidUrl}\niOS: ${iosUrl}\n\nBest regards,\nSOS Team`,
         html: renderEmailLayout(`
-          <div class="hero action"><div class="hero-copy"><div class="hero-eyebrow">TECHNICIAN INVITATION</div><h1>Join the SOS team</h1><p>Your technician account is ready to activate.</p></div><div class="hero-icon" aria-hidden="true">&#9733;</div></div>
+          <div class="hero action"><div class="hero-copy"><div class="hero-eyebrow">TECHNICIAN INVITATION</div><h1>Join SOS with our app</h1><p>Download the SOS Technician Partner app to get started.</p></div><div class="hero-icon" aria-hidden="true">&#9733;</div></div>
           <p class="greeting">Welcome to SOS</p>
-          <p class="text">Harris Grey from SOS invites you to join SOS as a technician.</p>
-          <p class="text">Verify your mobile number and set your password to start receiving eligible job requests.</p>
-          <p style="margin:24px 0 8px;text-align:center;"><a class="button" href="${safeUrl}">Activate your account &nbsp; &rarr;</a></p>
-          <p class="text">If the button does not work, use this link:<br /><a href="${safeUrl}">${safeUrl}</a></p>
-        `, 'Your SOS technician account is ready to activate.')
+          <p class="text">You are invited to join SOS as a technician. Download the SOS Technician Partner app for your device:</p>
+          <p style="margin:24px 0 8px;text-align:center;"><a class="button" href="${androidUrl}">Download for Android &nbsp; &rarr;</a></p>
+          <p style="margin:16px 0 8px;text-align:center;"><a class="button" href="${iosUrl}">Download for iOS &nbsp; &rarr;</a></p>
+          <p class="text">Best regards,<br />SOS Team</p>
+        `, 'Download the SOS Technician Partner app to get started.')
     })
   });
   return Promise.all(deliveries.map(async ({
@@ -199,7 +186,6 @@ exports.createTechnician = async (req, res, next) => {
     const sms = req.body.sendSms === 'true' || req.body.sendSms === true;
     const mail = req.body.sendEmail === 'true' || req.body.sendEmail === true;
     if (mail && !details.email) throw fail('Email address is required for email invitations.');
-    if (sms || mail) activationURL(details.phone);
     const {
       yearsOfExperience,
       ...fields
