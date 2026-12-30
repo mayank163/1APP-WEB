@@ -484,3 +484,37 @@
   font-size: var(--ui-font-size-8);
   cursor: pointer;
 }
+
+@media (max-width: 900px) {
+  .ui-cart-15:not(#ui-style-priority):not(#ui-style-priority-2) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .ui-cart-11:not(#ui-style-priority):not(#ui-style-priority-2) {
+    padding: 0 14px;
+  }
+
+  .ui-cart-14:not(#ui-style-priority):not(#ui-style-priority-2) {
+    font-size: 24px;
+  }
+
+  .ui-cart-20:not(#ui-style-priority):not(#ui-style-priority-2),
+  .ui-cart-27:not(#ui-style-priority):not(#ui-style-priority-2),
+  .ui-cart-45:not(#ui-style-priority):not(#ui-style-priority-2) {
+    padding: 16px;
+  }
+
+  .ui-cart-28:not(#ui-style-priority):not(#ui-style-priority-2) {
+    flex-wrap: wrap;
+  }
+
+  .ui-cart-29:not(#ui-style-priority):not(#ui-style-priority-2) {
+    flex-basis: 100%;
+  }
+
+  .ui-cart-33:not(#ui-style-priority):not(#ui-style-priority-2) {
+    margin-left: auto;
+  }
+}
